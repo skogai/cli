@@ -1,0 +1,8 @@
+[package]
+name = "skogai"
+version = "0.1.0"
+edition = "2024"
+
+[dependencies]
+clap = { version = "4.6.10", features = ["derive"] }
+usage-lib = { version = "7.4.1", default-features = false, features = ["clap"] }
