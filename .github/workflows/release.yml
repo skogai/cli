@@ -1,0 +1,102 @@
+# Release on a v* tag: build binaries, attach them to a draft release, sign a
+# packslip manifest for them, then publish the release.
+# Based on jdx/usage .github/workflows/publish-cli.yml.
+name: release
+
+permissions: {}
+
+on:
+  push:
+    tags: ["v*"]
+
+concurrency:
+  group: release-${{ github.ref_name }}
+
+env:
+  CARGO_INCREMENTAL: 0
+  CARGO_TERM_COLOR: always
+  GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+
+jobs:
+  # Draft until the packslip bundle is uploaded, so the release is never
+  # visible without its signature.
+  create-release:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: write
+    steps:
+      - run: gh release create "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" --draft --verify-tag --generate-notes
+
+  build:
+    needs: [create-release]
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { target: x86_64-unknown-linux-gnu, os: ubuntu-latest, build-tool: cross }
+          - { target: aarch64-unknown-linux-gnu, os: ubuntu-latest, build-tool: cross }
+          - { target: universal-apple-darwin, os: macos-latest, build-tool: cargo }
+          - { target: x86_64-pc-windows-msvc, os: windows-latest, build-tool: cargo }
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 40
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Install Rust target
+        if: ${{ matrix.target != 'universal-apple-darwin' }}
+        run: rustup target add ${{ matrix.target }}
+      # Uploads skogai-<target>.tar.gz (.zip on Windows) to the release.
+      - uses: taiki-e/upload-rust-binary-action@f0d45ae91ee7b8ee928de7a9d04d893a08bcbec6 # v1
+        with:
+          bin: skogai
+          token: ${{ secrets.GITHUB_TOKEN }}
+          target: ${{ matrix.target }}
+          build-tool: ${{ matrix.build-tool }}
+
+  # One manifest covers every archive, so it runs after all builds finish.
+  # Signing uses this workflow's OIDC identity through Sigstore, so no keys.
+  packslip:
+    needs: [build]
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: write
+      id-token: write
+      attestations: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Download the release archives
+        run: |
+          mkdir -p dist
+          gh release download "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" --dir dist \
+            --pattern 'skogai-*.tar.gz' --pattern 'skogai-*.zip'
+          ls -la dist
+      # mise builds completions from this spec with its built-in usage engine.
+      - name: Publish the usage spec
+        run: |
+          mkdir -p bin
+          tar -xzf dist/skogai-x86_64-unknown-linux-gnu.tar.gz -C bin
+          bin/skogai usage > skogai.usage.kdl
+          test -s skogai.usage.kdl
+          gh release upload "$GITHUB_REF_NAME" skogai.usage.kdl --repo "$GITHUB_REPOSITORY" --clobber
+      - uses: jdx/packslip@e0340e0c1d10c90a434de2b90f3a1ba345923564 # v1.11.4
+        with:
+          artifacts: dist/skogai-*.tar.gz dist/skogai-*.zip
+          bin: skogai
+          resources: |
+            cli-spec/usage=asset:skogai.usage.kdl
+
+  publish:
+    needs: [packslip]
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: write
+    steps:
+      - run: gh release edit "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" --draft=false
