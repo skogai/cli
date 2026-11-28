@@ -1,0 +1,43 @@
+name: ci
+
+permissions:
+  contents: read
+
+on:
+  push:
+    branches: [master]
+  pull_request:
+
+concurrency:
+  group: ci-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  CARGO_INCREMENTAL: 0
+  CARGO_TERM_COLOR: always
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Install Rust components
+        run: rustup component add rustfmt clippy
+      - name: Check formatting
+        run: cargo fmt --all -- --check
+      - name: Run clippy
+        run: cargo clippy --all-targets -- -D warnings
+      - name: Run tests
+        run: cargo test
+      - name: Smoke check usage spec and manpage
+        run: |
+          cargo build --locked
+          target/debug/skogai usage > skogai.usage.kdl
+          test -s skogai.usage.kdl
+          grep -Eq '^bin "?skogai"?' skogai.usage.kdl
+          target/debug/skogai manpage > skogai.1
+          test -s skogai.1
+          grep -Fq '.TH ' skogai.1

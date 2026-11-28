@@ -1,0 +1,345 @@
+use std::ffi::OsStr;
+use std::fs;
+use std::io::Write;
+use std::path::{Path, PathBuf};
+
+use clap::Args;
+use serde::Serialize;
+
+use crate::context::{SkogaiContext, ValueSource};
+use crate::error::{ExitStatus, SkogaiError};
+use crate::ext::{self, DiscoveredExternal};
+use crate::output::Output;
+
+#[derive(Debug, Args)]
+pub struct DoctorArgs {
+    /// Exit with code 3 if any required check fails
+    #[arg(long)]
+    pub strict: bool,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "lowercase")]
+pub enum CheckStatus {
+    Ok,
+    Warn,
+    Fail,
+}
+
+impl CheckStatus {
+    #[must_use]
+    pub const fn as_str(self) -> &'static str {
+        match self {
+            Self::Ok => "ok",
+            Self::Warn => "warn",
+            Self::Fail => "fail",
+        }
+    }
+}
+
+#[derive(Debug, Serialize)]
+pub struct CheckItem {
+    pub name: String,
+    pub category: &'static str,
+    pub required: bool,
+    pub status: CheckStatus,
+    pub detail: String,
+}
+
+#[derive(Debug, Serialize)]
+pub struct DoctorReport {
+    pub verdict: CheckStatus,
+    pub strict: bool,
+    pub checks: Vec<CheckItem>,
+    pub external_commands: Vec<DiscoveredExternal>,
+}
+
+#[must_use]
+pub fn build_report(ctx: &SkogaiContext, path_env: Option<&OsStr>, strict: bool) -> DoctorReport {
+    let mut checks = vec![
+        // 1. SkogAI paths.
+        check_hub_dir(ctx),
+        check_dir_path(
+            "local_dir",
+            &ctx.local_dir.path,
+            ctx.local_dir.source,
+            false,
+        ),
+        check_dir_path(
+            "config_dir",
+            &ctx.config_dir.path,
+            ctx.config_dir.source,
+            false,
+        ),
+        check_dir_path(
+            "state_dir",
+            &ctx.state_dir.path,
+            ctx.state_dir.source,
+            false,
+        ),
+        check_dir_path(
+            "system_dir",
+            &ctx.system_dir.path,
+            ctx.system_dir.source,
+            false,
+        ),
+        check_log_file(&ctx.log_file.path),
+        // 2. Toolchain binaries.
+        check_tool("git", true, path_env),
+        check_tool("mise", false, path_env),
+        check_tool("usage", false, path_env),
+        check_tool("fnox", false, path_env),
+    ];
+
+    // 3. Discovered external `skogai-*` commands.
+    let external_commands = ext::discover_externals(ctx, path_env);
+    let active_count = external_commands.iter().filter(|c| !c.shadowed).count();
+    let shadowed_count = external_commands.iter().filter(|c| c.shadowed).count();
+    let ext_status = if shadowed_count > 0 {
+        CheckStatus::Warn
+    } else {
+        CheckStatus::Ok
+    };
+    checks.push(CheckItem {
+        name: "external_commands".to_string(),
+        category: "commands",
+        required: false,
+        status: ext_status,
+        detail: format!("{active_count} active, {shadowed_count} shadowed"),
+    });
+
+    let verdict = if checks.iter().any(|c| c.status == CheckStatus::Fail) {
+        CheckStatus::Fail
+    } else if checks.iter().any(|c| c.status == CheckStatus::Warn) {
+        CheckStatus::Warn
+    } else {
+        CheckStatus::Ok
+    };
+
+    DoctorReport {
+        verdict,
+        strict,
+        checks,
+        external_commands,
+    }
+}
+
+fn check_hub_dir(ctx: &SkogaiContext) -> CheckItem {
+    match &ctx.hub_dir {
+        Some(hub) if hub.path.is_dir() => CheckItem {
+            name: "hub_dir".to_string(),
+            category: "path",
+            required: hub.source == ValueSource::Env,
+            status: CheckStatus::Ok,
+            detail: format!("{} ({})", hub.path.display(), hub.source.as_str()),
+        },
+        Some(hub) => CheckItem {
+            name: "hub_dir".to_string(),
+            category: "path",
+            required: true,
+            status: CheckStatus::Fail,
+            detail: format!(
+                "{} does not exist or is not a directory ({})",
+                hub.path.display(),
+                hub.source.as_str()
+            ),
+        },
+        None => CheckItem {
+            name: "hub_dir".to_string(),
+            category: "path",
+            required: false,
+            status: CheckStatus::Warn,
+            detail: "not found (set SKOGAI or run inside a .skogai/ hub)".to_string(),
+        },
+    }
+}
+
+fn check_dir_path(name: &str, path: &Path, source: ValueSource, warn_missing: bool) -> CheckItem {
+    match fs::metadata(path) {
+        Ok(meta) if meta.is_dir() => CheckItem {
+            name: name.to_string(),
+            category: "path",
+            required: false,
+            status: CheckStatus::Ok,
+            detail: format!("{} ({})", path.display(), source.as_str()),
+        },
+        Ok(_) => CheckItem {
+            name: name.to_string(),
+            category: "path",
+            required: true,
+            status: CheckStatus::Fail,
+            detail: format!("{} exists but is not a directory", path.display()),
+        },
+        Err(err) if err.kind() == std::io::ErrorKind::NotFound => CheckItem {
+            name: name.to_string(),
+            category: "path",
+            required: false,
+            status: if warn_missing {
+                CheckStatus::Warn
+            } else {
+                CheckStatus::Ok
+            },
+            detail: format!("{} (not created yet, {})", path.display(), source.as_str()),
+        },
+        Err(err) => CheckItem {
+            name: name.to_string(),
+            category: "path",
+            required: true,
+            status: CheckStatus::Fail,
+            detail: format!("{} ({}): {err}", path.display(), source.as_str()),
+        },
+    }
+}
+
+fn check_log_file(path: &Path) -> CheckItem {
+    match fs::metadata(path) {
+        Ok(meta) if meta.is_file() => match fs::File::open(path) {
+            Ok(_) => CheckItem {
+                name: "log_file".to_string(),
+                category: "path",
+                required: false,
+                status: CheckStatus::Ok,
+                detail: format!("{} (readable)", path.display()),
+            },
+            Err(err) => CheckItem {
+                name: "log_file".to_string(),
+                category: "path",
+                required: true,
+                status: CheckStatus::Fail,
+                detail: format!("{} is not readable: {err}", path.display()),
+            },
+        },
+        Ok(_) => CheckItem {
+            name: "log_file".to_string(),
+            category: "path",
+            required: true,
+            status: CheckStatus::Fail,
+            detail: format!("{} exists but is not a regular file", path.display()),
+        },
+        Err(err) if err.kind() == std::io::ErrorKind::NotFound => CheckItem {
+            name: "log_file".to_string(),
+            category: "path",
+            required: false,
+            status: CheckStatus::Ok,
+            detail: format!("{} (not created yet)", path.display()),
+        },
+        Err(err) => CheckItem {
+            name: "log_file".to_string(),
+            category: "path",
+            required: true,
+            status: CheckStatus::Fail,
+            detail: format!("{}: {err}", path.display()),
+        },
+    }
+}
+
+fn check_tool(name: &str, required: bool, path_env: Option<&OsStr>) -> CheckItem {
+    if let Some(found) = find_on_path(name, path_env) {
+        CheckItem {
+            name: name.to_string(),
+            category: "tool",
+            required,
+            status: CheckStatus::Ok,
+            detail: found.display().to_string(),
+        }
+    } else {
+        CheckItem {
+            name: name.to_string(),
+            category: "tool",
+            required,
+            status: if required {
+                CheckStatus::Fail
+            } else {
+                CheckStatus::Warn
+            },
+            detail: "not found on PATH".to_string(),
+        }
+    }
+}
+
+fn find_on_path(bin: &str, path_env: Option<&OsStr>) -> Option<PathBuf> {
+    let raw = path_env?;
+    for dir in std::env::split_paths(raw) {
+        if dir.as_os_str().is_empty() {
+            continue;
+        }
+        let candidate = dir.join(bin);
+        if is_executable(&candidate) {
+            return Some(candidate);
+        }
+        #[cfg(windows)]
+        {
+            for ext in ["exe", "cmd", "bat"] {
+                let with_ext = dir.join(format!("{bin}.{ext}"));
+                if is_executable(&with_ext) {
+                    return Some(with_ext);
+                }
+            }
+        }
+    }
+    None
+}
+
+fn is_executable(path: &Path) -> bool {
+    let Ok(meta) = fs::metadata(path) else {
+        return false;
+    };
+    if !meta.is_file() {
+        return false;
+    }
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::PermissionsExt;
+        meta.permissions().mode() & 0o111 != 0
+    }
+    #[cfg(not(unix))]
+    {
+        true
+    }
+}
+
+pub fn run(
+    args: &DoctorArgs,
+    ctx: &SkogaiContext,
+    output: &Output,
+) -> Result<ExitStatus, SkogaiError> {
+    let path_env = std::env::var_os("PATH");
+    let report = build_report(ctx, path_env.as_deref(), args.strict);
+
+    if output.json {
+        output.print_json(&report)?;
+    } else {
+        let mut stdout = std::io::stdout().lock();
+        let name_width = report
+            .checks
+            .iter()
+            .map(|c| c.name.len())
+            .max()
+            .unwrap_or(0);
+
+        writeln!(stdout, "verdict: {}", report.verdict.as_str()).map_err(|e| SkogaiError::Io {
+            path: None,
+            source: e,
+        })?;
+        for check in &report.checks {
+            writeln!(
+                stdout,
+                "  {:<4}  {:<width$}  {}",
+                check.status.as_str(),
+                check.name,
+                check.detail,
+                width = name_width,
+            )
+            .map_err(|e| SkogaiError::Io {
+                path: None,
+                source: e,
+            })?;
+        }
+    }
+
+    if args.strict && report.verdict == CheckStatus::Fail {
+        Ok(ExitStatus::Rejected)
+    } else {
+        Ok(ExitStatus::Ok)
+    }
+}

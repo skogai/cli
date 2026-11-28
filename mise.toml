@@ -1,0 +1,36 @@
+min_version = "2026.10.4"
+
+[env]
+# Shadow the hub's packslip-installed `skogai` binary with local debug builds.
+_.path = ["./target/debug"]
+
+[tasks.build]
+description = "Build the skogai debug binary"
+run = "cargo build"
+
+[tasks.test]
+description = "Run unit and integration tests"
+run = "cargo test"
+
+[tasks.fmt]
+description = "Format Rust source files"
+run = "cargo fmt --all"
+
+[tasks.lint]
+description = "Run rustfmt check and clippy with warnings denied"
+run = [
+  "cargo fmt --all -- --check",
+  "cargo clippy --all-targets -- -D warnings",
+]
+
+[tasks.check]
+description = "Run lint and test suite"
+depends = ["lint", "test"]
+
+[tasks.usage]
+description = "Print the generated usage KDL spec"
+run = "cargo run --quiet -- usage"
+
+[tasks.manpage]
+description = "Print the generated troff man page"
+run = "cargo run --quiet -- manpage"

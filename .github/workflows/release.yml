@@ -1,6 +1,7 @@
-# Release on a v* tag: build binaries, attach them to a draft release, sign a
-# packslip manifest for them, then publish the release.
-# Based on jdx/usage .github/workflows/publish-cli.yml.
+# Release on a v* tag: verify tag matches Cargo.toml, build binaries, attach
+# them to a draft release, sign a packslip manifest for them, then publish.
+# Do NOT rename this file: mise's packslip backend pins the Sigstore OIDC
+# workflow identity.
 name: release
 
 permissions: {}
@@ -15,18 +16,31 @@ concurrency:
 env:
   CARGO_INCREMENTAL: 0
   CARGO_TERM_COLOR: always
-  GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
 
 jobs:
-  # Draft until the packslip bundle is uploaded, so the release is never
-  # visible without its signature.
+  # Verify tag matches Cargo.toml and create a draft release until the packslip
+  # bundle is uploaded, so the release is never visible without its signature.
   create-release:
     runs-on: ubuntu-latest
     timeout-minutes: 10
     permissions:
       contents: write
     steps:
-      - run: gh release create "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" --draft --verify-tag --generate-notes
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Verify tag matches Cargo.toml version
+        run: |
+          pkg_version="$(awk -F'"' '/^\[package\]/{in_pkg=1; next} /^\[/{in_pkg=0} in_pkg && /^version[[:space:]]*=/{print $2; exit}' Cargo.toml)"
+          expected_tag="v${pkg_version}"
+          if [ "$GITHUB_REF_NAME" != "$expected_tag" ]; then
+            echo "::error::Tag $GITHUB_REF_NAME does not match Cargo.toml version ($expected_tag)"
+            exit 1
+          fi
+      - name: Create draft release
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: gh release create "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" --draft --verify-tag --generate-notes
 
   build:
     needs: [create-release]
@@ -72,25 +86,36 @@ jobs:
         with:
           persist-credentials: false
       - name: Download the release archives
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
           mkdir -p dist
           gh release download "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" --dir dist \
             --pattern 'skogai-*.tar.gz' --pattern 'skogai-*.zip'
           ls -la dist
-      # mise builds completions from this spec with its built-in usage engine.
-      - name: Publish the usage spec
+      # Keep GH_TOKEN out of the environment while executing the freshly built binary.
+      - name: Generate usage spec and man page
         run: |
           mkdir -p bin
           tar -xzf dist/skogai-x86_64-unknown-linux-gnu.tar.gz -C bin
           bin/skogai usage > skogai.usage.kdl
           test -s skogai.usage.kdl
-          gh release upload "$GITHUB_REF_NAME" skogai.usage.kdl --repo "$GITHUB_REPOSITORY" --clobber
+          bin/skogai manpage > skogai.1
+          test -s skogai.1
+          grep -Fq '.TH ' skogai.1
+          test -f skills/skogai/SKILL.md
+      - name: Upload usage spec and man page
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: gh release upload "$GITHUB_REF_NAME" skogai.usage.kdl skogai.1 --repo "$GITHUB_REPOSITORY" --clobber
       - uses: jdx/packslip@e0340e0c1d10c90a434de2b90f3a1ba345923564 # v1.11.4
         with:
           artifacts: dist/skogai-*.tar.gz dist/skogai-*.zip
           bin: skogai
           resources: |
             cli-spec/usage=asset:skogai.usage.kdl
+            man=asset:skogai.1
+            skill/skogai=repo:skills/skogai
 
   publish:
     needs: [packslip]
@@ -99,4 +124,7 @@ jobs:
     permissions:
       contents: write
     steps:
-      - run: gh release edit "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" --draft=false
+      - name: Publish release
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: gh release edit "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" --draft=false
