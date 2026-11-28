@@ -594,7 +594,7 @@ fn exit_codes_for_help_version_unknown_and_bad_args() {
         .output()
         .unwrap();
     assert_eq!(ver.status.code(), Some(0));
-    assert!(stdout_str(&ver).contains("skogai 0.1.0"));
+    assert!(stdout_str(&ver).contains(concat!("skogai ", env!("CARGO_PKG_VERSION"))));
 
     let unknown = isolated_cmd(tmp.path(), tmp.path())
         .env("PATH", tmp.path())
