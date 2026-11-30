@@ -6,10 +6,15 @@ use serde::Serialize;
 use crate::context::SkogaiContext;
 use crate::error::{ExitStatus, SkogaiError};
 use crate::ext::{self, BUILTIN_COMMANDS};
+use crate::extspec;
 use crate::output::Output;
 
 #[derive(Debug, Args)]
-pub struct CommandsArgs {}
+pub struct CommandsArgs {
+    /// Print the usage spec (KDL) of every active external command, for `mount`
+    #[arg(long)]
+    pub usage: bool,
+}
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
 #[serde(rename_all = "lowercase")]
@@ -74,12 +79,37 @@ pub fn build_report(ctx: &SkogaiContext, path_env: Option<&std::ffi::OsStr>) -> 
     CommandsReport { commands }
 }
 
+/// Write the usage spec of every active (unshadowed) external command, in discovery order.
+fn print_external_usage(
+    ctx: &SkogaiContext,
+    path_env: Option<&std::ffi::OsStr>,
+) -> Result<(), SkogaiError> {
+    let mut stdout = std::io::stdout().lock();
+    for found in ext::discover_externals(ctx, path_env)
+        .iter()
+        .filter(|f| !f.shadowed)
+    {
+        let spec = extspec::resolve(found);
+        stdout
+            .write_all(spec.kdl.as_bytes())
+            .map_err(|e| SkogaiError::Io {
+                path: None,
+                source: e,
+            })?;
+    }
+    Ok(())
+}
+
 pub fn run(
-    _args: &CommandsArgs,
+    args: &CommandsArgs,
     ctx: &SkogaiContext,
     output: &Output,
 ) -> Result<ExitStatus, SkogaiError> {
     let path_env = std::env::var_os("PATH");
+    if args.usage {
+        print_external_usage(ctx, path_env.as_deref())?;
+        return Ok(ExitStatus::Ok);
+    }
     let report = build_report(ctx, path_env.as_deref());
 
     if output.json {

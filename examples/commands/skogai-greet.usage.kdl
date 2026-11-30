@@ -1,0 +1,3 @@
+cmd greet help="Greet someone (template: sidecar .usage.kdl)" effect=read {
+    arg "<name>" help="Who to greet"
+}

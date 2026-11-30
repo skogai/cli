@@ -50,6 +50,21 @@ Any kebab-case executable named `skogai-<name>` can be invoked as `skogai <name>
 
 `skogai` injects unset `SKOGAI_*` context directory variables into the child environment, inherits stdio, and propagates the child's exit code.
 
+### Completion and help for extensions (`mount`)
+
+`skogai usage` ends with `mount run="skogai commands --usage"`. Completion runs it at TAB time, so extensions show up with their own flags and args without being in the signed release spec. This is the same mechanism `mise run` uses for tasks. `skogai commands --usage` prints one `cmd <name> { … }` per active extension, taking the first source that declares exactly `cmd <name>`:
+
+1. **Sidecar**: `skogai-<name>.usage.kdl` next to the executable. Static, so it works for any binary.
+2. **`#USAGE` header**: a `usage bash` script's own `#USAGE` comments, read statically and re-rooted as `cmd <name>`.
+3. **`--usage`**: runs `skogai-<name> --usage` (2s timeout, stdin closed) and reads `cmd <name> { … }` from its stdout.
+4. **Bare**: `cmd <name>` with a pass-through `[ARGS]…`.
+
+A spec may set `effect=read|write|destructive` for agents. See `examples/commands/` for one template per source:
+
+```sh
+SKOGAI_COMMANDS=$PWD/examples/commands skogai commands --usage
+```
+
 ## Local Development
 
 Inside this repository, `mise.toml` prepends `./target/debug` to `PATH` so local builds shadow the hub's packslip-installed binary:

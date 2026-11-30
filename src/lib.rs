@@ -2,6 +2,7 @@ pub mod cli;
 pub mod context;
 pub mod error;
 pub mod ext;
+pub mod extspec;
 pub mod fs;
 pub mod output;
 

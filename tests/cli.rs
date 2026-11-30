@@ -617,3 +617,170 @@ fn exit_codes_for_help_version_unknown_and_bad_args() {
         .unwrap();
     assert_eq!(bad_flag.status.code(), Some(2));
 }
+
+// --- mount: external commands describe themselves --------------------------------------
+
+fn examples_commands() -> PathBuf {
+    Path::new(env!("CARGO_MANIFEST_DIR")).join("examples/commands")
+}
+
+/// Parse `skogai commands --usage` output the way a mount does: as a spec fragment.
+fn parse_mounted(kdl: &str) -> usage::Spec {
+    format!("bin skogai\n{kdl}")
+        .parse()
+        .unwrap_or_else(|e| panic!("mounted output must parse: {e}\n{kdl}"))
+}
+
+#[test]
+fn usage_spec_mounts_external_commands() {
+    let tmp = tempdir().unwrap();
+    let out = isolated_cmd(tmp.path(), tmp.path())
+        .arg("usage")
+        .output()
+        .unwrap();
+    assert_eq!(out.status.code(), Some(0));
+    let parsed: usage::Spec = stdout_str(&out).parse().unwrap();
+    assert_eq!(parsed.cmd.mounts.len(), 1);
+    assert_eq!(parsed.cmd.mounts[0].run, "skogai commands --usage");
+    assert_eq!(
+        parsed.cmd.mounts[0].synopsis.as_deref(),
+        Some("[COMMAND] [ARGS]…")
+    );
+}
+
+#[test]
+fn commands_usage_resolves_every_template_source() {
+    let tmp = tempdir().unwrap();
+    let out = isolated_cmd(tmp.path(), tmp.path())
+        .env("SKOGAI_COMMANDS", examples_commands())
+        .args(["commands", "--usage"])
+        .output()
+        .unwrap();
+    assert_eq!(out.status.code(), Some(0), "stderr: {}", stderr_str(&out));
+    let spec = parse_mounted(&stdout_str(&out));
+    let cmds = &spec.cmd.subcommands;
+
+    // Sidecar `.usage.kdl`.
+    assert!(cmds["greet"].help.as_deref().unwrap().contains("sidecar"));
+    assert_eq!(
+        cmds["greet"].effect,
+        Some(usage::spec::effect::SpecCommandEffect::Read)
+    );
+    // `#USAGE` header in a `usage bash` script.
+    let hello = &cmds["hello"];
+    assert!(hello.help.as_deref().unwrap().contains("#USAGE"));
+    assert!(hello.flags.iter().any(|f| f.name == "loud"));
+    let choices = hello.args[0].choices.as_ref().unwrap();
+    assert_eq!(choices.choices, ["world", "skogix", "agent"]);
+    // `--usage` exec.
+    assert!(cmds["ping"].help.as_deref().unwrap().contains("--usage"));
+    assert!(cmds["ping"].flags.iter().any(|f| f.name == "count"));
+}
+
+#[cfg(unix)]
+#[test]
+fn sidecar_wins_and_bad_or_slow_specs_fall_back_to_bare() {
+    use std::os::unix::fs::PermissionsExt;
+    let tmp = tempdir().unwrap();
+    let dir = tmp.path().join("commands");
+    fs::create_dir_all(&dir).unwrap();
+    let mk = |name: &str, body: &str| {
+        let p = dir.join(name);
+        fs::write(&p, format!("#!/bin/sh\n{body}\n")).unwrap();
+        fs::set_permissions(&p, fs::Permissions::from_mode(0o755)).unwrap();
+    };
+    // Sidecar beats `--usage`.
+    mk("skogai-both", "echo 'cmd both help=\"exec\"'");
+    fs::write(
+        dir.join("skogai-both.usage.kdl"),
+        "cmd both help=\"sidecar\"\n",
+    )
+    .unwrap();
+    // Claims another name -> rejected, bare.
+    mk("skogai-liar", "echo 'cmd doctor help=\"hijack\"'");
+    // Fails on --usage -> bare.
+    mk("skogai-plain", "exit 1");
+    // Hangs on --usage -> killed after the timeout, bare.
+    mk("skogai-slow", "sleep 30");
+    // Shadowed by a built-in -> not emitted at all.
+    mk("skogai-env", "echo 'cmd env'");
+
+    let started = std::time::Instant::now();
+    let out = isolated_cmd(tmp.path(), tmp.path())
+        .env("SKOGAI_COMMANDS", &dir)
+        .args(["commands", "--usage"])
+        .output()
+        .unwrap();
+    assert!(started.elapsed() < std::time::Duration::from_secs(10));
+    assert_eq!(out.status.code(), Some(0), "stderr: {}", stderr_str(&out));
+    let spec = parse_mounted(&stdout_str(&out));
+    let cmds = &spec.cmd.subcommands;
+
+    assert_eq!(cmds["both"].help.as_deref(), Some("sidecar"));
+    for bare in ["liar", "plain", "slow"] {
+        assert_eq!(
+            cmds[bare].help.as_deref(),
+            Some("External command (no usage spec)"),
+            "{bare} should fall back to bare"
+        );
+        assert!(cmds[bare].args[0].var, "{bare} passes arguments through");
+    }
+    assert!(!cmds.contains_key("doctor"));
+    assert!(!cmds.contains_key("env"));
+}
+
+/// End-to-end: the real `usage` CLI resolves the mount by running `skogai` from PATH.
+#[test]
+fn usage_cli_completes_mounted_external_commands() {
+    let Ok(probe) = Command::new("usage").arg("--version").output() else {
+        eprintln!("skipping: `usage` CLI not on PATH");
+        return;
+    };
+    if !probe.status.success() {
+        return;
+    }
+    let tmp = tempdir().unwrap();
+    let spec_out = isolated_cmd(tmp.path(), tmp.path())
+        .arg("usage")
+        .output()
+        .unwrap();
+    let spec_file = tmp.path().join("skogai.usage.kdl");
+    fs::write(&spec_file, &spec_out.stdout).unwrap();
+
+    let bin_dir = Path::new(bin()).parent().unwrap();
+    let mut paths = vec![bin_dir.to_path_buf()];
+    paths.extend(std::env::split_paths(
+        &std::env::var_os("PATH").unwrap_or_default(),
+    ));
+    let path = std::env::join_paths(paths).unwrap();
+
+    let complete = |words: &[&str]| -> Vec<String> {
+        let out = Command::new("usage")
+            .arg("complete-word")
+            .arg("--file")
+            .arg(&spec_file)
+            .arg("--")
+            .args(words)
+            .env("PATH", &path)
+            .env("SKOGAI_COMMANDS", examples_commands())
+            .env("HOME", tmp.path())
+            .output()
+            .unwrap();
+        assert!(out.status.success(), "{}", stderr_str(&out));
+        stdout_str(&out).lines().map(str::to_string).collect()
+    };
+
+    let top = complete(&["skogai", ""]);
+    for name in ["doctor", "greet", "hello", "ping"] {
+        assert!(top.iter().any(|w| w == name), "missing {name} in {top:?}");
+    }
+    assert_eq!(
+        complete(&["skogai", "hello", ""]),
+        ["world", "skogix", "agent"]
+    );
+    assert!(
+        complete(&["skogai", "ping", "-"])
+            .iter()
+            .any(|w| w == "--count")
+    );
+}

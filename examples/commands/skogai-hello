@@ -1,0 +1,12 @@
+#!/usr/bin/env -S usage bash
+# Template: a `usage bash` script that describes itself with #USAGE comments.
+# skogai reads these comments statically for completion; nothing is executed.
+#USAGE about "Greet someone (template: #USAGE header)"
+#USAGE flag "-l --loud" help="Shout the greeting"
+#USAGE arg "<name>" help="Who to greet" {
+#USAGE   choices "world" "skogix" "agent"
+#USAGE }
+set -euo pipefail
+greeting="hello ${usage_name:?}"
+if [ "${usage_loud:-false}" = "true" ]; then greeting="${greeting^^}"; fi
+echo "$greeting"

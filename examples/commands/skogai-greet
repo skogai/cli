@@ -1,0 +1,5 @@
+#!/usr/bin/env bash
+# Template: any executable, described by the sidecar file skogai-greet.usage.kdl.
+# Use this for compiled binaries or scripts that do not run under `usage bash`.
+set -euo pipefail
+echo "greetings, ${1:?name required}"

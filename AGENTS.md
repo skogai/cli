@@ -26,6 +26,7 @@
 - Add subcommands under `src/cli/`, wire `Command`/`dispatch`/`build_usage_spec()` in `src/cli/mod.rs`, and register names in `BUILTIN_COMMANDS` / `RESERVED_COMMANDS` in `src/ext.rs` (keep `src/main.rs` thin).
 - Declare config flags with `#[arg(env = "SKOGAI_...")]` so `usage-lib` exposes them automatically.
 - Annotate read/write/destructive semantics in `build_usage_spec()` (`effect`), since `clap` cannot express them directly.
+- External `skogai-<name>` commands never enter `build_usage_spec()`: they reach completion through its root `mount run="skogai commands --usage"` (`src/extspec.rs`). Templates live in `examples/commands/` and double as test fixtures.
 - Run `mise run check` (`cargo fmt --all -- --check`, `cargo clippy --all-targets -- -D warnings`, `cargo test`) before committing.
 
 ## Release Continuity (Sigstore)

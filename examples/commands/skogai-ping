@@ -1,0 +1,15 @@
+#!/usr/bin/env bash
+# Template: an executable that prints its own spec on `--usage`.
+# skogai runs `skogai-ping --usage` (2s timeout) only when no sidecar or #USAGE header exists.
+set -euo pipefail
+if [ "${1:-}" = "--usage" ]; then
+  cat <<'KDL'
+cmd ping help="Reply pong (template: --usage)" effect=read {
+    flag "-c --count <n>" help="How many pongs"
+}
+KDL
+  exit 0
+fi
+count=1
+if [ "${1:-}" = "-c" ] || [ "${1:-}" = "--count" ]; then count="${2:?}"; fi
+for _ in $(seq "$count"); do echo pong; done

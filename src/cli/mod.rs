@@ -92,6 +92,12 @@ pub fn build_usage_spec() -> ::usage::Spec {
         }
     }
 
+    // External `skogai-<name>` commands describe themselves; completion resolves them at TAB
+    // time through this mount, so the signed release spec never needs to know them.
+    let mut mount = ::usage::SpecMount::new(crate::extspec::MOUNT_RUN);
+    mount.synopsis = Some(crate::extspec::MOUNT_SYNOPSIS.to_string());
+    spec.cmd.mounts.push(mount);
+
     spec
 }
 

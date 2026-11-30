@@ -55,6 +55,8 @@ Running `skogai <name> [args...]` for a non-built-in command resolves executable
 
 Built-ins always win over external commands. Before exec, `skogai` injects unset `SKOGAI_*` context path variables and preserves stdio and the child's exit code.
 
+`skogai commands --usage` prints the KDL spec of every active extension (from a `skogai-<name>.usage.kdl` sidecar, the script's `#USAGE` header, `skogai-<name> --usage`, or a bare pass-through). Read it to learn an extension's flags, args and `effect` before invoking it.
+
 ## Secret boundary (`fnox`)
 
 - `skogai env` only reports allowlisted paths and non-secret settings—never dump or store secrets in config files or run logs.
