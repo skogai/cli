@@ -34,3 +34,6 @@ run = "cargo run --quiet -- usage"
 [tasks.manpage]
 description = "Print the generated troff man page"
 run = "cargo run --quiet -- manpage"
+
+[tools]
+mbx = "latest"
