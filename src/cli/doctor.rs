@@ -11,6 +11,10 @@ use crate::error::{ExitStatus, SkogaiError};
 use crate::ext::{self, DiscoveredExternal};
 use crate::output::Output;
 
+mod mise;
+
+pub use mise::MiseEnv;
+
 #[derive(Debug, Args)]
 pub struct DoctorArgs {
     /// Exit with code 3 if any required check fails
@@ -55,7 +59,12 @@ pub struct DoctorReport {
 }
 
 #[must_use]
-pub fn build_report(ctx: &SkogaiContext, path_env: Option<&OsStr>, strict: bool) -> DoctorReport {
+pub fn build_report(
+    ctx: &SkogaiContext,
+    path_env: Option<&OsStr>,
+    mise_env: &MiseEnv,
+    strict: bool,
+) -> DoctorReport {
     let mut checks = vec![
         // 1. SkogAI paths.
         check_hub_dir(ctx),
@@ -91,7 +100,15 @@ pub fn build_report(ctx: &SkogaiContext, path_env: Option<&OsStr>, strict: bool)
         check_tool("fnox", false, path_env),
     ];
 
-    // 3. Discovered external `skogai-*` commands.
+    // 3. mise reads the hub config, meets min_version, and has the hub tools installed.
+    let mise_bin = find_on_path("mise", path_env);
+    checks.extend(mise::checks(
+        ctx.hub_dir.as_ref().map(|h| h.path.as_path()),
+        mise_bin.as_deref(),
+        mise_env,
+    ));
+
+    // 4. Discovered external `skogai-*` commands.
     let external_commands = ext::discover_externals(ctx, path_env);
     let active_count = external_commands.iter().filter(|c| !c.shadowed).count();
     let shadowed_count = external_commands.iter().filter(|c| c.shadowed).count();
@@ -304,7 +321,12 @@ pub fn run(
     output: &Output,
 ) -> Result<ExitStatus, SkogaiError> {
     let path_env = std::env::var_os("PATH");
-    let report = build_report(ctx, path_env.as_deref(), args.strict);
+    let report = build_report(
+        ctx,
+        path_env.as_deref(),
+        &MiseEnv::from_process(),
+        args.strict,
+    );
 
     if output.json {
         output.print_json(&report)?;
