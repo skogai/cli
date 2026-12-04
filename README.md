@@ -27,7 +27,7 @@ All commands support `--json` (`SKOGAI_JSON`), `-q/--quiet`, `-v/--verbose`, and
 | --- | --- |
 | `skogai usage` | Print the KDL [usage](https://usage.jdx.dev) CLI spec (with `effect` metadata) |
 | `skogai env` | Show resolved SkogAI paths and non-secret settings with source (`env` \| `default`) |
-| `skogai doctor [--strict]` | Check SkogAI paths, tools (`mise`, `usage`, `fnox`, `git`), the hub's mise setup (config loaded, `min_version`, tools installed), and extensions (`--strict` exits `3` on required failures) |
+| `skogai doctor [--strict]` | Check SkogAI paths, tools (`mise`, `usage`, `fnox`, `git`), the hub's mise setup (config loaded, `min_version`, tools installed), submodules, the fnox age key and secrets, mise shell activation and `skogai` completions, and extensions (`--strict` exits `3` on required failures) |
 | `skogai commands` | List built-in and discovered external `skogai-<name>` commands |
 | `skogai log runs` | Read append-only JSONL run summaries (`--log` / `SKOGAI_LOG`, default `$SKOGAI_STATE_DIR/run.jsonl`) |
 | `skogai log show <id>` | Show a run entry by exact ID or unique prefix |

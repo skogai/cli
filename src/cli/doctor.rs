@@ -2,6 +2,7 @@ use std::ffi::OsStr;
 use std::fs;
 use std::io::Write;
 use std::path::{Path, PathBuf};
+use std::process::{Command, Stdio};
 
 use clap::Args;
 use serde::Serialize;
@@ -11,7 +12,10 @@ use crate::error::{ExitStatus, SkogaiError};
 use crate::ext::{self, DiscoveredExternal};
 use crate::output::Output;
 
+mod fnox;
 mod mise;
+mod shell;
+mod submodules;
 
 pub use mise::MiseEnv;
 
@@ -101,14 +105,35 @@ pub fn build_report(
     ];
 
     // 3. mise reads the hub config, meets min_version, and has the hub tools installed.
+    let hub = ctx
+        .hub_dir
+        .as_ref()
+        .map(|h| h.path.as_path())
+        .filter(|h| h.is_dir());
     let mise_bin = find_on_path("mise", path_env);
-    checks.extend(mise::checks(
-        ctx.hub_dir.as_ref().map(|h| h.path.as_path()),
-        mise_bin.as_deref(),
-        mise_env,
+    let mise_checks = mise::checks(hub, mise_bin.as_deref(), mise_env);
+    // mise commands that read hub sections only make sense once mise loads the hub config.
+    let hub_loaded = mise_checks
+        .iter()
+        .any(|c| c.name == "mise_config_loaded" && c.status == CheckStatus::Ok);
+    let hub_mise = mise_bin.as_deref().filter(|_| hub_loaded);
+    checks.extend(mise_checks);
+
+    // 4. Submodules are checked out.
+    checks.extend(submodules::checks(
+        hub,
+        find_on_path("git", path_env).as_deref(),
     ));
 
-    // 4. Discovered external `skogai-*` commands.
+    // 5. fnox age key is in place and the hub's secrets decrypt.
+    checks.extend(fnox::checks(hub, mise_env.home.as_deref(), hub_mise));
+
+    // 6. The shell has mise active and skogai completions.
+    if let Some(hub) = hub.filter(|h| h.join(mise::HUB_CONFIG_REL).is_file()) {
+        checks.extend(shell::checks(hub, hub_mise, mise_env));
+    }
+
+    // 7. Discovered external `skogai-*` commands.
     let external_commands = ext::discover_externals(ctx, path_env);
     let active_count = external_commands.iter().filter(|c| !c.shadowed).count();
     let shadowed_count = external_commands.iter().filter(|c| c.shadowed).count();
@@ -295,6 +320,41 @@ fn find_on_path(bin: &str, path_env: Option<&OsStr>) -> Option<PathBuf> {
         }
     }
     None
+}
+
+/// Run a tool in `cwd` and return its stdout, or the first stderr line on failure.
+fn run_capture(bin: &Path, args: &[&str], cwd: &Path) -> Result<String, String> {
+    let output = Command::new(bin)
+        .args(args)
+        .current_dir(cwd)
+        .stdin(Stdio::null())
+        .output()
+        .map_err(|e| e.to_string())?;
+    if output.status.success() {
+        Ok(String::from_utf8_lossy(&output.stdout).into_owned())
+    } else {
+        let stderr = String::from_utf8_lossy(&output.stderr);
+        let first = stderr.lines().map(str::trim).find(|l| !l.is_empty());
+        Err(first.map_or_else(|| output.status.to_string(), str::to_string))
+    }
+}
+
+/// Run a tool in `cwd` with its output discarded, for commands whose output may hold
+/// secrets. On failure only the exit status comes back.
+fn run_silent(bin: &Path, args: &[&str], cwd: &Path) -> Result<(), String> {
+    let status = Command::new(bin)
+        .args(args)
+        .current_dir(cwd)
+        .stdin(Stdio::null())
+        .stdout(Stdio::null())
+        .stderr(Stdio::null())
+        .status()
+        .map_err(|e| e.to_string())?;
+    if status.success() {
+        Ok(())
+    } else {
+        Err(status.to_string())
+    }
 }
 
 fn is_executable(path: &Path) -> bool {
