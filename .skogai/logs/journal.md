@@ -40,3 +40,25 @@ I also added `bump` to the task list in `AGENTS.md`. The hub repo still points a
 - Edit `AGENTS.md`
 - Bash: `git add mise.toml AGENTS.md && git commit -qm "Add mise bump task for releases`
 
+## 2026-12-04 01:36 · turn 8ba600ce
+
+**User**
+
+> so running mise run bump --push should be enough to try out?
+
+**Assistant**
+
+Yes. From a clean tree on master, `mise run bump --push` is the whole release:
+
+1. It bumps 0.1.1 to 0.1.2 and runs `mise run check`, which does fmt, clippy and tests. It stops if any of those fail.
+2. It commits `Release v0.1.2`, tags it `v0.1.2`, and runs `git push origin HEAD v0.1.2`.
+3. The tag push starts `release.yml`, which builds the binaries and signs the packslip manifest. This publishes a real v0.1.2.
+
+Some things to know before you run it:
+- **On a branch other than master,** `HEAD` pushes that branch instead of master.
+- **Git hooks** still run on the push, because the task doesn't pass `--no-verify`.
+- **The `mise run check` step** inside the task hasn't run yet; I tested with `--no-check`. If it fails, nothing has been committed or tagged, so you can fix the problem and run the task again.
+- **To try it without publishing,** run `mise run bump` without `--push`. It stops after the local tag. You can push later with `git push origin HEAD v0.1.2`, or undo it with `git tag -d v0.1.2 && git reset --hard HEAD~1`.
+
+To watch the release afterwards: `gh run watch $(gh run list --workflow release.yml -L1 --json databaseId -q '.[0].databaseId')`
+
