@@ -37,6 +37,17 @@ pub fn checks(hub_dir: Option<&Path>, git_bin: Option<&Path>) -> Vec<CheckItem> 
     ]
 }
 
+/// The path in a `git submodule status` line: `<flag><sha> <path>[ (<describe>)]`.
+fn submodule_path(line: &str) -> &str {
+    let rest = line.get(1..).unwrap_or("");
+    let path = rest.split_once(' ').map_or("", |(_, p)| p);
+    let path = match path.rfind(" (") {
+        Some(i) if path.ends_with(')') => &path[..i],
+        _ => path,
+    };
+    if path.is_empty() { "?" } else { path }
+}
+
 /// Read `git submodule status`: `-` not initialised, `U` merge conflict,
 /// `+` checked out at a commit other than the one the hub records.
 fn evaluate_status(stdout: &str) -> CheckItem {
@@ -46,11 +57,7 @@ fn evaluate_status(stdout: &str) -> CheckItem {
     let mut total = 0;
     for line in stdout.lines().filter(|l| !l.trim().is_empty()) {
         total += 1;
-        let path = line
-            .get(1..)
-            .and_then(|rest| rest.split_whitespace().nth(1))
-            .unwrap_or("?")
-            .to_string();
+        let path = submodule_path(line).to_string();
         match line.chars().next() {
             Some('-') => missing.push(path),
             Some('U') => conflicted.push(path),
@@ -110,6 +117,14 @@ mod tests {
         assert_eq!(m.status, CheckStatus::Fail);
         assert!(m.detail.contains(".skogai/src/cli"), "{}", m.detail);
         assert!(!m.detail.contains(".skogai/src/mise"), "{}", m.detail);
+
+        let spaced = format!("-{A} src/my dep\n");
+        let d = evaluate_status(&spaced).detail;
+        assert!(d.contains("not initialised: src/my dep;"), "{d}");
+        assert_eq!(
+            submodule_path(&format!(" {A} src/my dep (heads/main)")),
+            "src/my dep"
+        );
 
         let conflict = format!("U{A} .skogai/src/cli\n");
         assert_eq!(evaluate_status(&conflict).status, CheckStatus::Fail);
