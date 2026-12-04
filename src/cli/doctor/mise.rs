@@ -23,7 +23,7 @@ pub struct MiseEnv {
     pub default_config_filename: Option<OsString>,
     /// systemd `environment.d` directory to look for the variable in (Linux only).
     pub environment_d: Option<PathBuf>,
-    /// `$HOME`, where the fnox age key lives (`~/.config/fnox/age.txt`).
+    /// `$HOME` (or `%USERPROFILE%`), where the fnox age key lives (`~/.config/fnox/age.txt`).
     pub home: Option<PathBuf>,
     /// `MISE_SHELL`, exported by `mise activate`.
     pub mise_shell: Option<OsString>,
@@ -50,7 +50,9 @@ impl MiseEnv {
         Self {
             default_config_filename: get(ENV_KEY),
             environment_d,
-            home: get("HOME").map(PathBuf::from),
+            home: get("HOME")
+                .or_else(|| get("USERPROFILE"))
+                .map(PathBuf::from),
             mise_shell: get("MISE_SHELL"),
             hook_env_ran: get("__MISE_SESSION").is_some() || get("__MISE_DIFF").is_some(),
             claude_code: get("CLAUDECODE").is_some(),

@@ -1,5 +1,7 @@
 //! fnox checks for `skogai doctor`: the age key is in place and private, and
-//! `mise secrets ls` can decrypt the hub's secrets. Never reads or prints a value.
+//! `fnox check` (run through `mise exec`, so the hub's fnox) resolves every required
+//! secret. `mise secrets ls` only lists names, so it cannot prove decryption.
+//! Never reads or prints a value.
 
 use std::fs;
 use std::path::Path;
@@ -22,7 +24,7 @@ fn item(name: &str, required: bool, status: CheckStatus, detail: impl Into<Strin
 /// The fnox checks, or nothing when the hub has no `fnox.toml`.
 ///
 /// `mise_bin` is `Some` only when mise is on PATH and loads the hub config, since
-/// `mise secrets` reads the hub's `[secrets]` section.
+/// fnox is one of the hub's `[tools]`.
 #[must_use]
 pub fn checks(
     hub_dir: Option<&Path>,
@@ -48,19 +50,19 @@ pub fn checks(
             CheckStatus::Warn,
             "skipped: no usable age key",
         ),
-        Some(mise) => match super::run_silent(mise, &["secrets", "ls"], hub) {
+        Some(mise) => match super::run_silent(mise, &["exec", "--", "fnox", "check"], hub) {
             Ok(()) => item(
                 "fnox_secrets",
                 true,
                 CheckStatus::Ok,
-                "`mise secrets ls` succeeds",
+                "`fnox check` resolves every required secret",
             ),
             Err(status) => item(
                 "fnox_secrets",
                 true,
                 CheckStatus::Fail,
                 format!(
-                    "`mise secrets ls` failed ({status}); run it in {} to see why",
+                    "`fnox check` failed ({status}); run `mise exec -- fnox check` in {} to see why",
                     hub.display()
                 ),
             ),

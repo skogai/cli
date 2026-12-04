@@ -831,7 +831,7 @@ case "$1 $2" in
   "--version "*) echo "$FAKE_MISE_VERSION linux-x64 (2026-10-20)" ;;
   "config ls") if [ -n "$FAKE_MISE_LOADED" ]; then echo '[{{"path":"{cfg}","tools":["fnox"]}}]'; else echo '[]'; fi ;;
   "ls --current") echo '{{"fnox":[{{"version":"1.2.0","installed":'"$FAKE_MISE_INSTALLED"'}}]}}' ;;
-  "secrets ls") echo "TOKEN=leaked-secret-value"; echo "leaked-secret-value" >&2; exit "$FAKE_MISE_SECRETS_EXIT" ;;
+  "exec --") [ "$3 $4" = "fnox check" ] || exit 1; echo "TOKEN=leaked-secret-value"; echo "leaked-secret-value" >&2; exit "$FAKE_MISE_SECRETS_EXIT" ;;
   "completion zsh") [ "$3 $4" = "--tool skogai" ] && echo '#compdef skogai' ;;
   *) echo "unexpected: $*" >&2; exit 1 ;;
 esac
@@ -917,6 +917,7 @@ esac
     assert_eq!(status_of(&report, "mise_tools"), "fail");
 
     let (code, report) = run(&[("FAKE_MISE_SECRETS_EXIT", "1")]);
+    // Must stay silent about what fnox printed.
     assert_eq!(code, Some(3));
     assert_eq!(status_of(&report, "fnox_secrets"), "fail");
 
