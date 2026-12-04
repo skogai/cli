@@ -784,3 +784,112 @@ fn usage_cli_completes_mounted_external_commands() {
             .any(|w| w == "--count")
     );
 }
+
+#[cfg(unix)]
+#[test]
+fn doctor_mise_checks_use_hub_config() {
+    use std::os::unix::fs::PermissionsExt;
+
+    let tmp = tempdir().unwrap();
+    let home = tmp.path().join("home");
+    let hub = tmp.path().join("hub");
+    let bin_dir = tmp.path().join("bin");
+    fs::create_dir_all(&home).unwrap();
+    fs::create_dir_all(hub.join(".skogai/config")).unwrap();
+    fs::create_dir_all(&bin_dir).unwrap();
+    let hub_config = hub.join(".skogai/config/mise.toml");
+    fs::write(
+        &hub_config,
+        "min_version = \"2026.10.4\"\n[tools]\nfnox = \"latest\"\n",
+    )
+    .unwrap();
+    let envd = home.join(".config/environment.d");
+    fs::create_dir_all(&envd).unwrap();
+    fs::write(
+        envd.join("50-skogai-mise.conf"),
+        "MISE_DEFAULT_CONFIG_FILENAME=.skogai/config/mise.toml\n",
+    )
+    .unwrap();
+
+    // Fake mise: version and outputs come from env so each case can vary them.
+    let fake = bin_dir.join("mise");
+    fs::write(
+        &fake,
+        format!(
+            r#"#!/bin/sh
+case "$1 $2" in
+  "--version "*) echo "$FAKE_MISE_VERSION linux-x64 (2026-10-20)" ;;
+  "config ls") if [ -n "$FAKE_MISE_LOADED" ]; then echo '[{{"path":"{cfg}","tools":["fnox"]}}]'; else echo '[]'; fi ;;
+  "ls --current") echo '{{"fnox":[{{"version":"1.2.0","installed":'"$FAKE_MISE_INSTALLED"'}}]}}' ;;
+  *) echo "unexpected: $*" >&2; exit 1 ;;
+esac
+"#,
+            cfg = hub_config.display()
+        ),
+    )
+    .unwrap();
+    fs::set_permissions(&fake, fs::Permissions::from_mode(0o755)).unwrap();
+    let path = std::env::join_paths(
+        std::iter::once(bin_dir.clone()).chain(std::env::split_paths(
+            &std::env::var_os("PATH").unwrap_or_default(),
+        )),
+    )
+    .unwrap();
+
+    let run = |vars: &[(&str, &str)]| -> (Option<i32>, Value) {
+        let mut cmd = isolated_cmd(&hub, &home);
+        cmd.env("SKOGAI", &hub)
+            .env("PATH", &path)
+            .env("MISE_DEFAULT_CONFIG_FILENAME", ".skogai/config/mise.toml")
+            .env("FAKE_MISE_VERSION", "2026.10.4")
+            .env("FAKE_MISE_LOADED", "1")
+            .env("FAKE_MISE_INSTALLED", "true");
+        for (k, v) in vars {
+            cmd.env(k, v);
+        }
+        let out = cmd.args(["--json", "doctor", "--strict"]).output().unwrap();
+        (
+            out.status.code(),
+            serde_json::from_str(&stdout_str(&out)).unwrap(),
+        )
+    };
+    let status_of = |report: &Value, name: &str| -> String {
+        report["checks"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .find(|c| c["name"] == name)
+            .unwrap_or_else(|| panic!("no {name} check in {report}"))["status"]
+            .as_str()
+            .unwrap()
+            .to_string()
+    };
+
+    let (code, report) = run(&[]);
+    assert_eq!(code, Some(0), "{report}");
+    for name in [
+        "mise_config_env",
+        "mise_config_loaded",
+        "mise_version",
+        "mise_tools",
+    ] {
+        assert_eq!(status_of(&report, name), "ok", "{name}: {report}");
+    }
+
+    let (code, report) = run(&[("MISE_DEFAULT_CONFIG_FILENAME", "")]);
+    assert_eq!(code, Some(3));
+    assert_eq!(status_of(&report, "mise_config_env"), "fail");
+
+    let (code, report) = run(&[("FAKE_MISE_LOADED", "")]);
+    assert_eq!(code, Some(3));
+    assert_eq!(status_of(&report, "mise_config_loaded"), "fail");
+    assert_eq!(status_of(&report, "mise_tools"), "warn");
+
+    let (code, report) = run(&[("FAKE_MISE_VERSION", "2026.9.1")]);
+    assert_eq!(code, Some(3));
+    assert_eq!(status_of(&report, "mise_version"), "fail");
+
+    let (code, report) = run(&[("FAKE_MISE_INSTALLED", "false")]);
+    assert_eq!(code, Some(3));
+    assert_eq!(status_of(&report, "mise_tools"), "fail");
+}
