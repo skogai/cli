@@ -37,7 +37,7 @@
 ## Links
 
 - [README.md](README.md) — install, commands, extension model
-- [mise.toml](mise.toml) — local dev tasks (`build`, `test`, `lint`, `fmt`, `check`, `usage`, `manpage`)
+- [mise.toml](mise.toml) — local dev tasks (`build`, `test`, `lint`, `fmt`, `check`, `usage`, `manpage`, `bump [patch|minor|major|X.Y.Z] [--push]` to cut a release)
 - [hk.pkl](hk.pkl) — git hook and lint definitions
 - [skills/skogai/SKILL.md](skills/skogai/SKILL.md) — published agent skill
 - [.github/workflows/release.yml](.github/workflows/release.yml) — build, usage/manpage export, packslip signing

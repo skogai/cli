@@ -35,5 +35,43 @@ run = "cargo run --quiet -- usage"
 description = "Print the generated troff man page"
 run = "cargo run --quiet -- manpage"
 
+[tasks.bump]
+description = "Bump the crate version, run checks, commit 'Release vX.Y.Z' and tag it"
+usage = '''
+arg "<level>" help="patch, minor, major, or an explicit X.Y.Z" default="patch"
+flag "--push" help="Push master and the tag (the tag triggers release.yml)"
+flag "--no-check" help="Skip `mise run check` before committing"
+'''
+run = '''
+#!/usr/bin/env bash
+set -euo pipefail
+level="${usage_level:-patch}"
+if [ -n "$(git status --porcelain)" ]; then echo "bump: working tree not clean" >&2; exit 1; fi
+cur=$(cargo metadata --no-deps --format-version 1 | jq -r '.packages[] | select(.name=="skogai") | .version')
+IFS=. read -r ma mi pa <<<"$cur"
+case "$level" in
+  patch) new="$ma.$mi.$((pa+1))" ;;
+  minor) new="$ma.$((mi+1)).0" ;;
+  major) new="$((ma+1)).0.0" ;;
+  [0-9]*.[0-9]*.[0-9]*) new="$level" ;;
+  *) echo "bump: level must be patch|minor|major|X.Y.Z, got '$level'" >&2; exit 2 ;;
+esac
+if git rev-parse -q --verify "refs/tags/v$new" >/dev/null; then echo "bump: tag v$new already exists" >&2; exit 1; fi
+echo "bump: $cur -> $new" >&2
+sed -i "0,/^version = \"$cur\"/s//version = \"$new\"/" Cargo.toml
+cargo update --workspace --quiet
+got=$(cargo metadata --no-deps --format-version 1 | jq -r '.packages[] | select(.name=="skogai") | .version')
+[ "$got" = "$new" ] || { echo "bump: Cargo.toml says $got, expected $new" >&2; exit 1; }
+[ "${usage_no_check:-false}" = "true" ] || mise run check
+git add Cargo.toml Cargo.lock
+git commit -m "Release v$new"
+git tag -a "v$new" -m "Release v$new"
+if [ "${usage_push:-false}" = "true" ]; then
+  git push origin HEAD "v$new"
+else
+  echo "bump: tagged v$new locally; publish with: git push origin HEAD v$new" >&2
+fi
+'''
+
 [tools]
 mbx = "latest"
