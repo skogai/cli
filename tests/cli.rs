@@ -39,7 +39,12 @@ fn isolated_cmd(cwd: &Path, home: &Path) -> Command {
         .env_remove("SKOGAI_COMMANDS")
         .env_remove("SKOGAI_LOG")
         .env_remove("SKOGAI_JSON")
-        .env_remove("NO_COLOR");
+        .env_remove("NO_COLOR")
+        .env_remove("MISE_SHELL")
+        .env_remove("__MISE_SESSION")
+        .env_remove("__MISE_DIFF")
+        .env_remove("CLAUDECODE")
+        .env_remove("SHELL");
     cmd
 }
 
@@ -810,6 +815,11 @@ fn doctor_mise_checks_use_hub_config() {
         "MISE_DEFAULT_CONFIG_FILENAME=.skogai/config/mise.toml\n",
     )
     .unwrap();
+    fs::write(hub.join("fnox.toml"), "").unwrap();
+    let age_key = home.join(".config/fnox/age.txt");
+    fs::create_dir_all(age_key.parent().unwrap()).unwrap();
+    fs::write(&age_key, "AGE-SECRET-KEY-1FAKE\n").unwrap();
+    fs::set_permissions(&age_key, fs::Permissions::from_mode(0o600)).unwrap();
 
     // Fake mise: version and outputs come from env so each case can vary them.
     let fake = bin_dir.join("mise");
@@ -821,6 +831,8 @@ case "$1 $2" in
   "--version "*) echo "$FAKE_MISE_VERSION linux-x64 (2026-10-20)" ;;
   "config ls") if [ -n "$FAKE_MISE_LOADED" ]; then echo '[{{"path":"{cfg}","tools":["fnox"]}}]'; else echo '[]'; fi ;;
   "ls --current") echo '{{"fnox":[{{"version":"1.2.0","installed":'"$FAKE_MISE_INSTALLED"'}}]}}' ;;
+  "exec --") [ "$3 $4" = "fnox check" ] || exit 1; echo "TOKEN=leaked-secret-value"; echo "leaked-secret-value" >&2; exit "$FAKE_MISE_SECRETS_EXIT" ;;
+  "completion zsh") [ "$3 $4" = "--tool skogai" ] && echo '#compdef skogai' ;;
   *) echo "unexpected: $*" >&2; exit 1 ;;
 esac
 "#,
@@ -843,11 +855,18 @@ esac
             .env("MISE_DEFAULT_CONFIG_FILENAME", ".skogai/config/mise.toml")
             .env("FAKE_MISE_VERSION", "2026.10.4")
             .env("FAKE_MISE_LOADED", "1")
-            .env("FAKE_MISE_INSTALLED", "true");
+            .env("FAKE_MISE_INSTALLED", "true")
+            .env("FAKE_MISE_SECRETS_EXIT", "0")
+            .env("MISE_SHELL", "zsh");
         for (k, v) in vars {
             cmd.env(k, v);
         }
         let out = cmd.args(["--json", "doctor", "--strict"]).output().unwrap();
+        assert!(
+            !stdout_str(&out).contains("leaked-secret-value")
+                && !stderr_str(&out).contains("leaked-secret-value"),
+            "doctor leaked a secret"
+        );
         (
             out.status.code(),
             serde_json::from_str(&stdout_str(&out)).unwrap(),
@@ -872,6 +891,10 @@ esac
         "mise_config_loaded",
         "mise_version",
         "mise_tools",
+        "fnox_age_key",
+        "fnox_secrets",
+        "mise_activated",
+        "skogai_completions",
     ] {
         assert_eq!(status_of(&report, name), "ok", "{name}: {report}");
     }
@@ -892,4 +915,91 @@ esac
     let (code, report) = run(&[("FAKE_MISE_INSTALLED", "false")]);
     assert_eq!(code, Some(3));
     assert_eq!(status_of(&report, "mise_tools"), "fail");
+
+    let (code, report) = run(&[("FAKE_MISE_SECRETS_EXIT", "1")]);
+    // Must stay silent about what fnox printed.
+    assert_eq!(code, Some(3));
+    assert_eq!(status_of(&report, "fnox_secrets"), "fail");
+
+    // Claude Code: the SessionStart hook's `mise hook-env` counts as activation.
+    let (code, report) = run(&[("MISE_SHELL", ""), ("CLAUDECODE", "1")]);
+    assert_eq!(code, Some(3));
+    assert_eq!(status_of(&report, "mise_activated"), "fail");
+    let (code, report) = run(&[
+        ("MISE_SHELL", ""),
+        ("CLAUDECODE", "1"),
+        ("__MISE_SESSION", "x"),
+    ]);
+    assert_eq!(code, Some(0), "{report}");
+
+    let (code, report) = run(&[("MISE_SHELL", "bash")]);
+    assert_eq!(code, Some(3));
+    assert_eq!(status_of(&report, "skogai_completions"), "fail");
+
+    fs::set_permissions(&age_key, fs::Permissions::from_mode(0o644)).unwrap();
+    let (code, report) = run(&[]);
+    assert_eq!(code, Some(3));
+    assert_eq!(status_of(&report, "fnox_age_key"), "fail");
+    assert_eq!(status_of(&report, "fnox_secrets"), "warn");
+}
+
+fn git(dir: &Path, args: &[&str]) {
+    let out = Command::new("git")
+        .args(["-c", "protocol.file.allow=always"])
+        .args(["-c", "user.name=t", "-c", "user.email=t@example.com"])
+        .args(args)
+        .current_dir(dir)
+        .output()
+        .unwrap();
+    assert!(out.status.success(), "git {args:?}: {}", stderr_str(&out));
+}
+
+#[test]
+fn doctor_fails_on_uninitialised_submodule() {
+    let tmp = tempdir().unwrap();
+    let home = tmp.path().join("home");
+    let dep = tmp.path().join("dep");
+    let hub = tmp.path().join("hub");
+    for d in [&home, &dep, &hub.join(".skogai")] {
+        fs::create_dir_all(d).unwrap();
+    }
+    git(&dep, &["init", "-q"]);
+    git(&dep, &["commit", "-q", "--allow-empty", "-m", "init"]);
+    git(&hub, &["init", "-q"]);
+    git(
+        &hub,
+        &["submodule", "add", "-q", dep.to_str().unwrap(), "src/dep"],
+    );
+    git(&hub, &["commit", "-q", "-m", "add dep"]);
+
+    let run = |strict: bool| {
+        let mut cmd = isolated_cmd(&hub, &home);
+        cmd.env("SKOGAI", &hub).args(["--json", "doctor"]);
+        if strict {
+            cmd.arg("--strict");
+        }
+        let out = cmd.output().unwrap();
+        let report: Value = serde_json::from_str(&stdout_str(&out)).unwrap();
+        let check = report["checks"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .find(|c| c["name"] == "submodules")
+            .cloned()
+            .unwrap();
+        (out.status.code(), check)
+    };
+
+    let (code, check) = run(true);
+    assert_eq!(code, Some(0), "{check}");
+    assert_eq!(check["status"], "ok");
+
+    git(&hub, &["submodule", "deinit", "-q", "-f", "src/dep"]);
+    let (code, check) = run(true);
+    assert_eq!(code, Some(3), "{check}");
+    assert_eq!(check["status"], "fail");
+    assert!(
+        check["detail"].as_str().unwrap().contains("src/dep"),
+        "{check}"
+    );
 }

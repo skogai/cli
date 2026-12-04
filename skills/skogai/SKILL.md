@@ -41,7 +41,7 @@ External subcommands propagate their own exit codes unchanged.
 
 - `skogai usage` — emit KDL usage spec (with `effect` annotations for read/write safety).
 - `skogai env` — inspect resolved `SKOGAI`, `SKOGAI_LOCAL_DIR`, `SKOGAI_CONFIG_DIR`, `SKOGAI_STATE_DIR`, `SKOGAI_SYSTEM_DIR`, `SKOGAI_COMMANDS`, and `SKOGAI_LOG`.
-- `skogai doctor [--strict]` — verify SkogAI paths, toolchain binaries (`mise`, `usage`, `fnox`, `git`), the hub's mise setup (`MISE_DEFAULT_CONFIG_FILENAME` set, `mise config ls` lists `.skogai/config/mise.toml`, mise >= hub `min_version`, hub tools installed), and discovered extensions. Exits `0` by default; pass `--strict` to exit `3` on required failures.
+- `skogai doctor [--strict]` — verify SkogAI paths, toolchain binaries (`mise`, `usage`, `fnox`, `git`), the hub's mise setup (`MISE_DEFAULT_CONFIG_FILENAME` set, `mise config ls` lists `.skogai/config/mise.toml`, mise >= hub `min_version`, hub tools installed), hub submodules checked out, the fnox age key (`~/.config/fnox/age.txt`, mode 600) and `fnox check` via `mise exec` (values never printed), mise active in the shell (or via the Claude Code `SessionStart` hook), `mise completion <shell> --tool skogai`, and discovered extensions. Exits `0` by default; pass `--strict` to exit `3` on required failures.
 - `skogai commands` — list built-ins and discovered `skogai-<name>` executables (showing active path and shadowed copies).
 - `skogai log runs [--log <path>] [--status <s>...] [--module <m>] [--limit <n>]` — read append-only JSONL run summaries (defaults to `$SKOGAI_STATE_DIR/run.jsonl`).
 - `skogai log show <id> [--log <path>]` — inspect one run by exact ID or unique prefix.

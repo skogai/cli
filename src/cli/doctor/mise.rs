@@ -6,7 +6,6 @@ use std::collections::BTreeMap;
 use std::ffi::OsString;
 use std::fs;
 use std::path::{Path, PathBuf};
-use std::process::{Command, Stdio};
 
 use serde::Deserialize;
 
@@ -17,13 +16,23 @@ pub const HUB_CONFIG_REL: &str = ".skogai/config/mise.toml";
 const ENV_KEY: &str = "MISE_DEFAULT_CONFIG_FILENAME";
 const CATEGORY: &str = "mise";
 
-/// Environment the mise checks read, captured once so tests can supply their own.
+/// Environment the mise, fnox and shell checks read, captured once so tests can supply their own.
 #[derive(Debug, Default, Clone)]
 pub struct MiseEnv {
     /// `MISE_DEFAULT_CONFIG_FILENAME` as seen by this process.
     pub default_config_filename: Option<OsString>,
     /// systemd `environment.d` directory to look for the variable in (Linux only).
     pub environment_d: Option<PathBuf>,
+    /// `$HOME` (or `%USERPROFILE%`), where the fnox age key lives (`~/.config/fnox/age.txt`).
+    pub home: Option<PathBuf>,
+    /// `MISE_SHELL`, exported by `mise activate`.
+    pub mise_shell: Option<OsString>,
+    /// `__MISE_SESSION` or `__MISE_DIFF` is set: `mise hook-env` ran in this shell.
+    pub hook_env_ran: bool,
+    /// Running under Claude Code (`CLAUDECODE` is set).
+    pub claude_code: bool,
+    /// Login shell from `$SHELL`.
+    pub login_shell: Option<OsString>,
 }
 
 impl MiseEnv {
@@ -41,6 +50,13 @@ impl MiseEnv {
         Self {
             default_config_filename: get(ENV_KEY),
             environment_d,
+            home: get("HOME")
+                .or_else(|| get("USERPROFILE"))
+                .map(PathBuf::from),
+            mise_shell: get("MISE_SHELL"),
+            hook_env_ran: get("__MISE_SESSION").is_some() || get("__MISE_DIFF").is_some(),
+            claude_code: get("CLAUDECODE").is_some(),
+            login_shell: get("SHELL"),
         }
     }
 }
@@ -185,19 +201,7 @@ fn parse_hub_config(text: &str) -> Result<HubConfig, String> {
 }
 
 fn run_mise(mise: &Path, args: &[&str], cwd: &Path) -> Result<String, String> {
-    let output = Command::new(mise)
-        .args(args)
-        .current_dir(cwd)
-        .stdin(Stdio::null())
-        .output()
-        .map_err(|e| e.to_string())?;
-    if output.status.success() {
-        Ok(String::from_utf8_lossy(&output.stdout).into_owned())
-    } else {
-        let stderr = String::from_utf8_lossy(&output.stderr);
-        let first = stderr.lines().map(str::trim).find(|l| !l.is_empty());
-        Err(first.map_or_else(|| output.status.to_string(), str::to_string))
-    }
+    super::run_capture(mise, args, cwd)
 }
 
 fn check_env(env: &MiseEnv) -> CheckItem {
