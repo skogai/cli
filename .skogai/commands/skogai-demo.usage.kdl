@@ -1,0 +1,5 @@
+cmd demo help="Show what an external command receives from skogai (live example in this repo)" effect=read {
+    flag "--json" help="Print the result as JSON"
+    flag "--exit <code>" help="Exit with this code to show pass-through"
+    arg "[ARGS]..." help="Extra arguments, echoed back" var=#true
+}
