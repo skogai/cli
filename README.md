@@ -65,6 +65,8 @@ A spec may set `effect=read|write|destructive` for agents. See `examples/command
 SKOGAI_COMMANDS=$PWD/examples/commands skogai commands --usage
 ```
 
+A live example, `skogai demo`, is active whenever you are inside this repository: it lives in `.skogai/commands/` (the repo-local commands directory, found with no setup) and prints the arguments and `SKOGAI_*` context it receives. Try `skogai demo --json` or `skogai demo --exit 3; echo $?`.
+
 ## Local Development
 
 Inside this repository, `mise.toml` prepends `./target/debug` to `PATH` so local builds shadow the hub's packslip-installed binary:

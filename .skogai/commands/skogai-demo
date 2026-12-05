@@ -1,0 +1,48 @@
+#!/usr/bin/env bash
+# Live example extension for this repo.
+#
+# skogai finds it with no setup: inside this git repo SKOGAI_LOCAL_DIR defaults to
+# <git root>/.skogai, and <local dir>/commands is searched before config, system and PATH.
+# Its flags and args come from the sidecar skogai-demo.usage.kdl next to it.
+#
+# Try it from anywhere in the repo:
+#   skogai commands                 # demo shows up as an external command
+#   skogai demo a b c               # args pass straight through
+#   skogai demo --json              # data on stdout, notes on stderr
+#   skogai demo --exit 3; echo $?   # the exit code passes through skogai
+set -euo pipefail
+
+json=false
+code=0
+args=()
+while [ $# -gt 0 ]; do
+  case "$1" in
+    --json) json=true ;;
+    --exit) code="${2:?--exit needs a number}"; shift ;;
+    --) shift; args+=("$@"); break ;;
+    *) args+=("$1") ;;
+  esac
+  shift
+done
+[ "${SKOGAI_JSON:-}" = "1" ] || [ "${SKOGAI_JSON:-}" = "true" ] && json=true
+
+# Diagnostics go to stderr so stdout stays clean data.
+echo "skogai-demo: running $0" >&2
+
+# skogai injects these when the caller has not set them.
+vars=(SKOGAI SKOGAI_LOCAL_DIR SKOGAI_CONFIG_DIR SKOGAI_STATE_DIR SKOGAI_SYSTEM_DIR)
+
+if $json; then
+  printf '{"command":"demo","args":['
+  sep=""
+  for a in "${args[@]+"${args[@]}"}"; do printf '%s"%s"' "$sep" "${a//\"/\\\"}"; sep=","; done
+  printf '],"context":{'
+  sep=""
+  for v in "${vars[@]}"; do printf '%s"%s":"%s"' "$sep" "$v" "${!v:-}"; sep=","; done
+  printf '},"exit":%s}\n' "$code"
+else
+  echo "args: ${args[*]+"${args[*]}"}"
+  for v in "${vars[@]}"; do printf '%-18s %s\n' "$v" "${!v:-(unset)}"; done
+fi
+
+exit "$code"
