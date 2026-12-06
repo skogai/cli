@@ -26,4 +26,4 @@ The draft step makes sure a release is never visible without its signature. If a
 
 ## From a cloud session
 
-Pushing to `master` and pushing tags in `skogai/cli` are refused (403), and tag creation through the API is blocked. A release from a cloud thread is therefore: a PR with the version bump (`Cargo.toml` + `Cargo.lock` only), merge it, then ask the person to run `git push origin vX.Y.Z` locally (or `mise run bump --push` on their machine).
+Pushing to `master` and pushing tags in `skogai/cli` are refused (403), and tag creation through the API is blocked. A release from a cloud thread is therefore: a PR with the version bump (`Cargo.toml` + `Cargo.lock` only), merge it, then the person tags the merged commit on their machine: `git fetch origin master && git tag -a vX.Y.Z -m "Release vX.Y.Z" origin/master && git push origin vX.Y.Z`. Don't suggest `mise run bump` for that step, because it would bump the version again.

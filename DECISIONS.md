@@ -5,7 +5,7 @@ Settled choices for the `skogai` CLI. Check here before proposing an alternative
 ## 2026-11-27 Language and spec
 
 - Rust, edition 2024, `clap` derive + `usage-lib`. Pure Rust dependencies only, so `cross` builds need no custom images.
-- The usage spec from `build_usage_spec()` is the only source for help, man page and completions. What clap can't express (`effect`, env bindings, exit codes, mounts) is added there, never written by hand somewhere else.
+- The clap definition is the single source: clap renders `--help`, and `build_usage_spec()` derives the usage spec from it for the man page and completions. What clap can't express (`effect`, env bindings, exit codes, mounts) is added in `build_usage_spec()`, never written by hand somewhere else.
 
 ## 2026-11-27 Distribution
 

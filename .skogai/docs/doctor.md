@@ -10,7 +10,7 @@ Each check maps to one step of the hub's fresh-machine setup (`$hub/.skogai/docs
 
 ## Rules every check follows
 
-- **`fail` always means `required: true`. `warn` always means `required: false`.** A check that can't run because something it needs is missing (tool not on PATH, hub config not loaded) is a `warn` whose detail starts with `skipped:`. It is never a fail.
+- **`fail` implies `required: true`, and `warn` implies `required: false`.** An `ok` check can have either value. A check that can't run because something it needs is missing (tool not on PATH, hub config not loaded) is a `warn` whose detail starts with `skipped:`. It is never a fail.
 - The verdict is the worst status. `--strict` turns a `fail` verdict into exit `3`; otherwise doctor exits `0` with the verdict as data.
 - The detail of a fail says how to fix it, in one line.
 - A command whose output could hold a secret goes through `run_silent`, which discards stdout and stderr and keeps only the exit status. `fnox check` is the only one today.

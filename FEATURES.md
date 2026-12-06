@@ -6,7 +6,7 @@ State as of 2026-12-06: `master` at `f9ed037`, crate version `0.2.0`. The `v0.2.
 
 ## What skogai is
 
-One binary that humans and agents use the same way. mise installs it from signed GitHub releases through the `packslip:` backend. Its help, man page and shell completions all come from one [usage](https://usage.jdx.dev) spec that the binary prints itself. Built-ins are deliberately few and read-only. Everything else is an external `skogai-<name>` executable that skogai finds, describes and runs.
+One binary that humans and agents use the same way. mise installs it from signed GitHub releases through the `packslip:` backend. Its clap definition is the one source for `--help` and for the [usage](https://usage.jdx.dev) spec that the binary prints itself, and mise builds the man page and shell completions from that spec. Built-ins are deliberately few and read-only. Everything else is an external `skogai-<name>` executable that skogai finds, describes and runs.
 
 ## Feature map
 
@@ -35,7 +35,7 @@ One binary that humans and agents use the same way. mise installs it from signed
 
 These are load-bearing. A 2.0 can add to them but should not break them without a decision in `DECISIONS.md`.
 
-1. **One spec is the source of truth.** Help, man page, completions and agent discovery all come from `build_usage_spec()`. Nothing is written by hand.
+1. **One definition is the source of truth.** The clap definition in `src/cli/` drives `--help` directly and seeds `build_usage_spec()`, which drives the man page, completions and agent discovery. Nothing is written by hand. Metadata added only in `build_usage_spec()` (`effect`, exit codes) does not show up in `--help`.
 2. **Signed release identity.** `release.yml` keeps its name, and builds stay pure Rust, so `cross` needs no custom images and installed hubs keep upgrading.
 3. **The stream and exit contract.** Agents parse stdout and branch on exit codes. "Rejection is a value": a check verdict exits 0 unless `--strict`.
 4. **Externals stay out of the signed spec.** They reach completion only through the `mount`, so adding an extension never needs a release.
