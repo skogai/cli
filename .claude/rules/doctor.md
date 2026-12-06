@@ -6,7 +6,7 @@ paths:
 
 # Doctor checks
 
-- `fail` ⇔ `required: true`; `warn` ⇔ `required: false`. A check that can't run is a `warn` whose detail starts with `skipped:`, never a fail.
+- `fail` implies `required: true`; `warn` implies `required: false`; an `ok` check can have either. A check that can't run is a `warn` whose detail starts with `skipped:`, never a fail.
 - A fail's detail says how to fix it, in one line.
 - Commands that may print secrets (`fnox check`) go through `run_silent`; never `run_capture`.
 - A group returns an empty Vec when its precondition (hub dir, `.gitmodules`, `fnox.toml`, hub mise config) is absent.

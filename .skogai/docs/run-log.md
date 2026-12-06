@@ -6,7 +6,7 @@ level: L2
 
 # Run log contract
 
-`skogai log` is a **read-only** reader. It never creates the file or its directory, and a missing file prints nothing and exits `0`. The writer is `skogai-runner`, which lives outside this repo. The output shape was ported from that runner's `tests/log.bats`, so treat it as an external contract: change it only together with the runner.
+`skogai log` is a **read-only** reader. It never creates the file or its directory. With a missing file, `log runs` prints nothing and exits `0`, and `log show <run>` reports an unknown run and exits `2`. The writer is `skogai-runner`, which lives outside this repo. The output shape was ported from that runner's `tests/log.bats`, so treat it as an external contract: change it only together with the runner.
 
 ## Input
 
@@ -24,6 +24,6 @@ One compact JSON object per run, in first-seen order, always JSONL whatever `--j
 
 ## `log show <run>`
 
-Prints the raw lines of one run, byte for byte. `<run>` is a full ID or a unique prefix. An unknown ID, an ambiguous prefix and an unreadable log all exit `2` (usage), not `4`; this follows the runner, and `tests/cli.rs` asserts it.
+Prints each JSON line of one run with its contents unchanged, each followed by an LF (original line endings are not kept). `<run>` is a full ID or a unique prefix. An unknown ID, an ambiguous prefix and an unreadable log all exit `2` (usage), not `4`; this follows the runner, and `tests/cli.rs` asserts it.
 
 Path: `--log FILE`, else `$SKOGAI_LOG`, else `$SKOGAI_STATE_DIR/run.jsonl`.
