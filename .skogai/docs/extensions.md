@@ -1,0 +1,37 @@
+---
+name: extensions
+description: How skogai-<name> extensions are found, run and described for completion, and the rules a new extension source must follow.
+level: L2
+---
+
+# Extensions
+
+## Discovery ([`src/ext.rs`](../../src/ext.rs))
+
+- Search order: the commands dirs from [context.md](context.md), then `PATH`. Dirs are canonicalised and visited once.
+- A file counts if it is named `skogai-<name>`, `<name>` matches `^[a-z][a-z0-9-]*$`, and it is an executable regular file. On Windows `.exe`/`.cmd`/`.bat` are stripped and every file counts as executable.
+- The first hit for a name is active, and later hits are reported as `shadowed_by` that path. A name in `RESERVED_COMMANDS` (built-ins plus `manpage` and `help`) is always `shadowed_by: "builtin"` and can never run.
+
+## Running
+
+`skogai <name> args…` reaches clap's `external_subcommand`, then `exec_external`:
+
+- args after the name pass through untouched, and stdio is inherited,
+- `SKOGAI_LOCAL_DIR`, `SKOGAI_CONFIG_DIR`, `SKOGAI_STATE_DIR` and `SKOGAI_SYSTEM_DIR` are set for the child if unset in the caller, and `SKOGAI` only if a hub was found. `SKOGAI_COMMANDS` and `SKOGAI_LOG` are not injected,
+- the child's code is returned as is; death by signal becomes `128 + sig`,
+- global flags given to skogai (`--json`, `-q`, `-v`, `--color`) are **not** forwarded. This is a known gap.
+
+## Describing ([`src/extspec.rs`](../../src/extspec.rs))
+
+`skogai usage` ends with `mount run="skogai commands --usage"`. Completion runs that at TAB time, so extensions never enter the signed release spec. For each active extension the first source that parses as **exactly one** `cmd <name>` wins:
+
+1. sidecar `skogai-<name>.usage.kdl` (static),
+2. `#USAGE` lines in a text script (static; a NUL in the first 8 KiB means binary and skips this),
+3. `skogai-<name> --usage` with stdin closed and a 2s timeout; stdout must exit 0,
+4. bare `cmd <name>` with a pass-through `[ARGS]…`.
+
+A spec that names another command, or more than one, falls through to the next source. That rule stops an extension from injecting commands under other names.
+
+## Templates are fixtures
+
+`examples/commands/` holds one template per source (`greet` sidecar, `hello` `#USAGE`, `ping` `--usage`), and `tests/cli.rs` runs them. If you change a template, run the tests. `.skogai/commands/skogai-demo` is the live example for this repo, not a fixture.

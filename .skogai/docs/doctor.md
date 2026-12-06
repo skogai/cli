@@ -1,0 +1,40 @@
+---
+name: doctor
+description: Catalogue of skogai doctor checks, what gates each group, and the rules for adding a check. Read before changing src/cli/doctor*.
+level: L2
+---
+
+# Doctor
+
+Each check maps to one step of the hub's fresh-machine setup (`$hub/.skogai/docs/setup.md`). The Hub bootstrap milestone on `skogai/skogai` (issues #7 to #13) added them one step at a time.
+
+## Rules every check follows
+
+- **`fail` always means `required: true`. `warn` always means `required: false`.** A check that can't run because something it needs is missing (tool not on PATH, hub config not loaded) is a `warn` whose detail starts with `skipped:`. It is never a fail.
+- The verdict is the worst status. `--strict` turns a `fail` verdict into exit `3`; otherwise doctor exits `0` with the verdict as data.
+- The detail of a fail says how to fix it, in one line.
+- A command whose output could hold a secret goes through `run_silent`, which discards stdout and stderr and keeps only the exit status. `fnox check` is the only one today.
+- Every probe of the environment comes in through `MiseEnv` or `path_env` arguments, so `build_report` is testable with no real mise.
+
+## Catalogue, in output order
+
+| Group (category) | Checks | Runs when |
+| --- | --- | --- |
+| `path` | `hub_dir`, `local_dir`, `config_dir`, `state_dir`, `system_dir`, `log_file` | always. A missing dir is `ok` ("not created yet"); a file where a dir should be is a fail |
+| `tool` | `git` (required), `mise`, `usage`, `fnox` | always; looked up on `PATH` |
+| `mise` | `mise_hub_config`, `mise_config_env`, `mise_config_loaded`, `mise_version`, `mise_tools` | a hub dir exists. With no `$hub/.skogai/config/mise.toml`, only one `mise_hub_config` warning |
+| `git` | `submodules` | the hub has `.gitmodules` |
+| `fnox` | `fnox_age_key` (`~/.config/fnox/age.txt`, mode 600), `fnox_secrets` (`mise exec -- fnox check` in the hub) | the hub has `fnox.toml`. `fnox_secrets` is skipped unless mise loads the hub config and the key passed |
+| `shell` | `mise_activated`, `skogai_completions` (`mise completion <shell> --tool skogai`) | the hub has the mise config |
+| `commands` | `external_commands` (`warn` when anything is shadowed) | always |
+
+Facts that are not obvious from the code:
+
+- `mise_config_env` also accepts `MISE_DEFAULT_CONFIG_FILENAME` set in a systemd `environment.d/*.conf` file (Linux), because that is how the hub sets it before mise starts.
+- `mise_activated` accepts `MISE_SHELL` (from `mise activate`) or `__MISE_SESSION`/`__MISE_DIFF` (from `mise hook-env`, which the hub's Claude Code `SessionStart` hook runs). Under Claude Code (`CLAUDECODE` set) the fix text points at that hook.
+- `hub_dir` is required only when it came from `$SKOGAI`, because a wrong explicit setting is an error and a missing default is not.
+- mise and fnox commands can't run in the cloud container (mise.run is blocked), so changes to them are tested with fake `mise` scripts in `tests/cli.rs`.
+
+## Adding a check
+
+Put the group in its own `src/cli/doctor/<group>.rs` with a `checks(…) -> Vec<CheckItem>` that returns nothing when its precondition is absent, and pure `evaluate_*` functions over captured stdout for the unit tests. Wire it into `build_report` in [`src/cli/doctor.rs`](../../src/cli/doctor.rs), and update the doctor line in `README.md` and `skills/skogai/SKILL.md`.

@@ -34,6 +34,21 @@
 - **Do not rename `.github/workflows/release.yml`.** Mise's `packslip:` backend pins the Sigstore OIDC workflow identity; renaming breaks upgrades for installed hubs until pins are migrated.
 - Man pages and agent skills are shipped as packslip resources (`skogai.1` asset + `skills/skogai` repo skill). Mise only installs static man pages, not `exec:` or `cli-spec`-derived ones.
 
+## Knowledge Base
+
+Read the doc for the area you touch; each is one hop from here. Claude Code also auto-loads the matching `.claude/rules/*.md` (path-scoped invariants) when you open files in that area.
+
+- [FEATURES.md](FEATURES.md) — what the CLI does, what must keep working, known gaps, 2.0 candidates
+- [DECISIONS.md](DECISIONS.md) — settled choices; check before proposing an alternative, append new ones
+- [.skogai/docs/architecture.md](.skogai/docs/architecture.md) — hub ↔ CLI picture, invocation flow, `build_report`/`run` split
+- [.skogai/docs/context.md](.skogai/docs/context.md) — exact `SKOGAI*` path resolution rules
+- [.skogai/docs/extensions.md](.skogai/docs/extensions.md) — `skogai-<name>` discovery, exec, spec sources
+- [.skogai/docs/doctor.md](.skogai/docs/doctor.md) — check catalogue, gating, rules for new checks
+- [.skogai/docs/run-log.md](.skogai/docs/run-log.md) — `run.jsonl` contract read by `skogai log`
+- [.skogai/docs/release.md](.skogai/docs/release.md) — cutting a release, packslip, what cloud sessions can't do
+
+Work items live as issues on `skogai/skogai` (milestones: Agent mail → Hub as one command → Orchestration), not in this repo.
+
 ## Links
 
 - [README.md](README.md) — install, commands, extension model
