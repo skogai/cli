@@ -1,0 +1,55 @@
+# Changelog
+
+All notable changes to `skogai` are listed here. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and versions follow [Semantic Versioning](https://semver.org/). Add entries under `## [Unreleased]` as part of each change; `mise run bump` turns that section into the release.
+
+Entries before 0.2.0 were reconstructed from git history.
+
+## [Unreleased]
+
+## [0.2.0] - 2026-12-10
+
+The `skogai` binary, usage spec, man page and skill are unchanged from 0.1.3. This release adds the changelog and the repository's knowledge base.
+
+### Added
+
+- `CHANGELOG.md`, kept from this release on; `mise run bump` now dates the `Unreleased` section.
+- Knowledge base for agents and contributors: `.claude/rules/` (CLI contract, doctor, extensions, release, run log, tests), `.skogai/docs/`, `DECISIONS.md` and `FEATURES.md` as the input for the 2.0 roadmap.
+- Live demo extension `skogai demo` in `.skogai/commands/`, used when working inside this repository.
+
+## [0.1.3] - 2026-12-04
+
+### Added
+
+- `skogai doctor` checks for the hub's mise setup: `MISE_DEFAULT_CONFIG_FILENAME` is set, `mise config ls` lists `.skogai/config/mise.toml`, mise meets the hub's `min_version`, and every hub tool is installed.
+- `skogai doctor` checks that hub submodules are checked out, that the fnox age key exists with mode 600, and that the hub's secrets decrypt (`fnox check` through `mise exec`, values never printed).
+- `skogai doctor` checks that mise is active in the shell (or through the Claude Code `SessionStart` hook) and that `skogai` completions are available.
+
+### Fixed
+
+- The fnox age key is also looked up under `%USERPROFILE%` when `HOME` is unset.
+
+## [0.1.2] - 2026-12-04
+
+### Added
+
+- `skogai usage` mounts external command specs (`skogai commands --usage`), so `skogai-<name>` extensions get completions.
+- `mise run bump [patch|minor|major|X.Y.Z] [--push]` release task.
+
+## [0.1.1] - 2026-11-29
+
+### Added
+
+- `skogai env`, `skogai doctor`, `skogai log runs` and `skogai log show`, plus CI.
+
+## [0.1.0] - 2026-11-27
+
+### Added
+
+- First release: the `skogai` CLI scaffold with its usage spec, and the signed packslip release workflow.
+
+[Unreleased]: https://github.com/skogai/cli/compare/v0.2.0...HEAD
+[0.2.0]: https://github.com/skogai/cli/compare/v0.1.3...v0.2.0
+[0.1.3]: https://github.com/skogai/cli/compare/v0.1.2...v0.1.3
+[0.1.2]: https://github.com/skogai/cli/compare/v0.1.1...v0.1.2
+[0.1.1]: https://github.com/skogai/cli/compare/v0.1.0...v0.1.1
+[0.1.0]: https://github.com/skogai/cli/releases/tag/v0.1.0
