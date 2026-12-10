@@ -40,3 +40,7 @@ Follows the hub's `.skogai/docs/research/lod.md`:
 - `.claude/rules/*.md`: path-scoped rules that Claude Code loads when matching files are touched. They hold only invariants and link to the L2 doc.
 - `FEATURES.md`: the feature inventory and gaps for roadmap planning. `DECISIONS.md`: this file.
 - L3 symbol outlines are generated (rust-analyzer, ctags), never written by hand.
+
+## 2026-12-10 Releases are tagged by CI, not by hand
+
+Cloud sessions can't push tags, so `tag-release.yml` tags a new `Cargo.toml` version after `ci` passes on master. It pushes with a write deploy key (`RELEASE_DEPLOY_KEY`) rather than `GITHUB_TOKEN`, so the tag push starts `release.yml` and the Sigstore identity stays `release.yml` on a `refs/tags/v*` ref. Calling `release.yml` as a reusable workflow was rejected because it would change the ref in that identity.

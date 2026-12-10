@@ -13,6 +13,6 @@ paths:
 - No dependency that pulls in OpenSSL or C bindgen.
 - Pin actions by commit SHA with the version in a comment.
 - Every user-visible change adds a line under `## [Unreleased]` in `CHANGELOG.md` (Keep a Changelog sections: Added, Changed, Fixed, Removed).
-- The tag `vX.Y.Z` must equal the `Cargo.toml` version. Cloud sessions can't push tags: open a bump PR, merge it, and ask the person to tag the merged commit and push it (`.skogai/docs/release.md` has the commands).
+- The tag `vX.Y.Z` must equal the `Cargo.toml` version. Cloud sessions can't push tags: open a bump PR and merge it; `tag-release.yml` tags it once CI is green on master. Then run `mise run smoke-release vX.Y.Z` (`.skogai/docs/release.md`).
 
 Process and constraints: `.skogai/docs/release.md`.

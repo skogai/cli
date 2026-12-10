@@ -35,6 +35,11 @@ run = "cargo run --quiet -- usage"
 description = "Print the generated troff man page"
 run = "cargo run --quiet -- manpage"
 
+[tasks.smoke-release]
+description = "Download a published release and smoke-test its Linux binary in a temp dir"
+usage = 'arg "[tag]" help="vX.Y.Z (default: latest release)"'
+run = 'scripts/smoke-release.sh ${usage_tag:-}'
+
 [tasks.bump]
 description = "Bump the crate version, run checks, commit 'Release vX.Y.Z' and tag it"
 usage = '''

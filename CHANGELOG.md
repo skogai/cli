@@ -8,10 +8,12 @@ Entries before 0.2.0 were reconstructed from git history.
 
 ## [0.2.0] - 2026-12-10
 
-The `skogai` binary, usage spec, man page and skill are unchanged from 0.1.3. This release adds the changelog and the repository's knowledge base.
+The `skogai` binary, usage spec, man page and skill are unchanged from 0.1.3. This release adds the changelog, release automation and the repository's knowledge base.
 
 ### Added
 
+- `tag-release.yml`: once CI passes on master, a `Cargo.toml` version without a tag is tagged automatically (needs the `RELEASE_DEPLOY_KEY` secret), which starts `release.yml`.
+- `mise run smoke-release [vX.Y.Z]` (`scripts/smoke-release.sh`): downloads a published release's Linux binary and checks it in a throwaway directory.
 - `CHANGELOG.md`, kept from this release on; `mise run bump` now dates the `Unreleased` section.
 - Knowledge base for agents and contributors: `.claude/rules/` (CLI contract, doctor, extensions, release, run log, tests), `.skogai/docs/`, `DECISIONS.md` and `FEATURES.md` as the input for the 2.0 roadmap.
 - Live demo extension `skogai demo` in `.skogai/commands/`, used when working inside this repository.
