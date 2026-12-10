@@ -35,18 +35,40 @@ run = "cargo run --quiet -- usage"
 description = "Print the generated troff man page"
 run = "cargo run --quiet -- manpage"
 
+[tasks."container:build"]
+description = "Build the skogai container image; fmt, clippy and tests run inside the build"
+run = '${CONTAINER_ENGINE:-$(command -v podman || command -v docker)} build -f .skogai/container/Containerfile -t skogai-cli:dev .'
+
+[tasks."container:test"]
+description = "Build the container image and run the smoke test in it as a fresh user"
+depends = ["container:build"]
+run = '${CONTAINER_ENGINE:-$(command -v podman || command -v docker)} run --rm --entrypoint skogai-container-smoke skogai-cli:dev'
+
+[tasks."container:shell"]
+description = "Open a shell in the skogai container image to try the CLI by hand"
+depends = ["container:build"]
+raw = true
+run = '${CONTAINER_ENGINE:-$(command -v podman || command -v docker)} run --rm -it --entrypoint bash skogai-cli:dev'
+
 [tasks.bump]
-description = "Bump the crate version, run checks, commit 'Release vX.Y.Z' and tag it"
+description = "Cut a release: bump the version, run checks, commit, tag and push (the tag triggers release.yml)"
 usage = '''
 arg "<level>" help="patch, minor, major, or an explicit X.Y.Z" default="patch"
-flag "--push" help="Push master and the tag (the tag triggers release.yml)"
+flag "--no-push" help="Commit and tag locally only; do not push"
 flag "--no-check" help="Skip `mise run check` before committing"
 '''
 run = '''
 #!/usr/bin/env bash
 set -euo pipefail
 level="${usage_level:-patch}"
+push=true; [ "${usage_no_push:-false}" = "true" ] && push=false
 if [ -n "$(git status --porcelain)" ]; then echo "bump: working tree not clean" >&2; exit 1; fi
+branch=$(git symbolic-ref --short HEAD)
+[ "$branch" = "master" ] || { echo "bump: releases are cut from master, on '$branch'" >&2; exit 1; }
+if $push; then
+  git fetch --quiet --tags origin master
+  [ -z "$(git rev-list HEAD..origin/master)" ] || { echo "bump: master is behind origin/master; pull first" >&2; exit 1; }
+fi
 cur=$(cargo metadata --no-deps --format-version 1 | jq -r '.packages[] | select(.name=="skogai") | .version')
 IFS=. read -r ma mi pa <<<"$cur"
 case "$level" in
@@ -70,12 +92,15 @@ sed -i "s|^\[Unreleased\]: \(.*\)/compare/v$cur\.\.\.HEAD$|[Unreleased]: \1/comp
 git add Cargo.toml Cargo.lock CHANGELOG.md
 git commit -m "Release v$new"
 git tag -a "v$new" -m "Release v$new"
-if [ "${usage_push:-false}" = "true" ]; then
-  git push origin HEAD "v$new"
+if $push; then
+  git push --atomic origin HEAD:master "v$new"
+  url=$(git remote get-url origin | sed -E 's#^git@github.com:#https://github.com/#; s#\.git$##')
+  echo "bump: pushed v$new; release.yml is building it: $url/actions/workflows/release.yml" >&2
 else
-  echo "bump: tagged v$new locally; publish with: git push origin HEAD v$new" >&2
+  echo "bump: tagged v$new locally; publish with: git push --atomic origin HEAD:master v$new" >&2
 fi
 '''
 
 [tools]
 mbx = "latest"
+taplo = "0.10.0"

@@ -1,0 +1,7 @@
+target
+.git
+.skogai/logs
+.skogai/state
+.code-review-graph
+vendor
+tmp

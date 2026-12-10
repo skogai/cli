@@ -8,7 +8,7 @@ level: L2
 
 ## Cutting a release
 
-1. `mise run bump [patch|minor|major|X.Y.Z]` needs a clean tree. It edits `Cargo.toml`, runs `cargo update --workspace`, turns `## [Unreleased]` in `CHANGELOG.md` into `## [X.Y.Z] - date` (and adds the compare link), runs `mise run check`, commits `Release vX.Y.Z` and makes an annotated tag. `--push` pushes `HEAD` and the tag. GitHub still generates the release notes; `CHANGELOG.md` is the curated record, kept since 0.2.0.
+1. `mise run bump [patch|minor|major|X.Y.Z]` is the one command for a release. It needs a clean tree on `master` that is not behind `origin/master`. It edits `Cargo.toml`, runs `cargo update --workspace`, turns `## [Unreleased]` in `CHANGELOG.md` into `## [X.Y.Z] - date` (and adds the compare link), runs `mise run check`, commits `Release vX.Y.Z`, makes an annotated tag and pushes both atomically (`git push --atomic origin HEAD:master vX.Y.Z`). `--no-push` stops after the local tag. GitHub still generates the release notes; `CHANGELOG.md` is the curated record, kept since 0.2.0.
 2. The `v*` tag runs `release.yml`: verify the tag equals the `Cargo.toml` version → draft release → build 4 targets (`x86_64`/`aarch64` Linux via `cross`, universal macOS, Windows MSVC) → run the Linux binary to produce `skogai.usage.kdl` and `skogai.1` → `jdx/packslip` signs a manifest with the workflow's OIDC identity (Sigstore, no keys) → publish.
 3. The hub picks it up on the next `mise install`/`mise up`, because it pins `latest`. Moving the hub's submodule gitlink is a separate PR in `skogai/skogai`.
 

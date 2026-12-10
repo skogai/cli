@@ -27,7 +27,7 @@ One binary that humans and agents use the same way. mise installs it from signed
 | Doctor | `skogai doctor [--strict] [--json]`: one verdict over path, tool, mise, git, fnox, shell and commands checks; `--strict` exits 3 on a fail | Done, covers every step of the hub's fresh-machine setup (Hub bootstrap milestone, closed) | `src/cli/doctor.rs`, `src/cli/doctor/` |
 | Log | `skogai log runs` / `log show <id>`: read-only reader for the append-only `run.jsonl` written by `skogai-runner` | Done. No writer lives in this repo | `src/cli/log.rs` |
 | Release | Tag `vX.Y.Z` builds 4 targets, uploads usage spec and man page, signs a packslip manifest through Sigstore, then publishes | Done | `.github/workflows/release.yml` |
-| Release | `mise run bump [patch\|minor\|major\|X.Y.Z] [--push]` | Done. Cloud sessions can't push tags, so the person pushes them | `mise.toml` |
+| Release | `mise run bump [patch\|minor\|major\|X.Y.Z] [--no-push]` | Done; pushes commit and tag by default. Cloud sessions can't push tags, so the person pushes them | `mise.toml` |
 | Release | Agent skill `skills/skogai` shipped as a packslip resource | Done; must be kept in step with the commands by hand | `skills/skogai/SKILL.md` |
 | Infra | `fs::atomic_write` (temp file + rename, keeps the file mode, skips identical content) | Built and tested, used by nothing yet. It is groundwork for write commands | `src/fs.rs` |
 

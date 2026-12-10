@@ -1,0 +1,28 @@
+# Build, test and run skogai in a clean Linux container.
+#   podman build -f .skogai/container/Containerfile -t skogai-cli .
+# Stages: `test` runs the same checks as CI; the final stage is a small image
+# with only the binary, git and the example extensions, for trying the CLI.
+FROM docker.io/library/rust:1-slim-bookworm AS test
+RUN apt-get update && apt-get install -y --no-install-recommends git \
+ && rm -rf /var/lib/apt/lists/* \
+ && rustup component add rustfmt clippy
+WORKDIR /src
+COPY . .
+ENV CARGO_TARGET_DIR=/build CARGO_INCREMENTAL=0
+RUN cargo fmt --all -- --check \
+ && cargo clippy --locked --all-targets -- -D warnings \
+ && cargo test --locked \
+ && cargo build --locked --release
+
+FROM docker.io/library/debian:bookworm-slim
+RUN apt-get update && apt-get install -y --no-install-recommends git ca-certificates \
+ && rm -rf /var/lib/apt/lists/* \
+ && useradd --create-home --shell /bin/bash skogai
+COPY --from=test /build/release/skogai /usr/local/bin/skogai
+COPY examples/commands/ /opt/skogai/commands/
+COPY .skogai/container/smoke.sh /usr/local/bin/skogai-container-smoke
+ENV PATH=/opt/skogai/commands:$PATH
+USER skogai
+WORKDIR /home/skogai
+ENTRYPOINT ["skogai"]
+CMD ["--help"]

@@ -6,6 +6,14 @@ Entries before 0.2.0 were reconstructed from git history.
 
 ## [Unreleased]
 
+### Added
+
+- Container test setup: `mise run container:test` builds `.skogai/container/Containerfile` (fmt, clippy and tests run in the build) and smoke-tests the binary as a fresh user; `mise run container:shell` opens a shell in the image.
+
+### Changed
+
+- `mise run bump` now pushes the release commit and tag by default (`--no-push` keeps it local) and refuses to run off `master` or behind `origin/master`.
+
 ## [0.2.0] - 2026-12-10
 
 The `skogai` binary, usage spec, man page and skill are unchanged from 0.1.3. This release adds the changelog and the repository's knowledge base.
