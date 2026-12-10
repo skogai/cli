@@ -6,6 +6,8 @@ Entries before 0.2.0 were reconstructed from git history.
 
 ## [Unreleased]
 
+## [0.2.1] - 2026-12-10
+
 ### Added
 
 - Container test setup: `mise run container:test` builds `.skogai/container/Containerfile` (fmt, clippy and tests run in the build) and smoke-tests the binary as a fresh user; `mise run container:shell` opens a shell in the image.
@@ -55,7 +57,8 @@ The `skogai` binary, usage spec, man page and skill are unchanged from 0.1.3. Th
 
 - First release: the `skogai` CLI scaffold with its usage spec, and the signed packslip release workflow.
 
-[Unreleased]: https://github.com/skogai/cli/compare/v0.2.0...HEAD
+[Unreleased]: https://github.com/skogai/cli/compare/v0.2.1...HEAD
+[0.2.1]: https://github.com/skogai/cli/compare/v0.2.0...v0.2.1
 [0.2.0]: https://github.com/skogai/cli/compare/v0.1.3...v0.2.0
 [0.1.3]: https://github.com/skogai/cli/compare/v0.1.2...v0.1.3
 [0.1.2]: https://github.com/skogai/cli/compare/v0.1.1...v0.1.2
