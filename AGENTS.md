@@ -39,6 +39,7 @@
 Read the doc for the area you touch; each is one hop from here. Claude Code also auto-loads the matching `.claude/rules/*.md` (path-scoped invariants) when you open files in that area.
 
 - [FEATURES.md](FEATURES.md) — what the CLI does, what must keep working, known gaps, 2.0 candidates
+- [ROADMAP.md](ROADMAP.md) — commands other SkogAI repos plan or prototype for `skogai`, by milestone, with sources and open questions
 - [DECISIONS.md](DECISIONS.md) — settled choices; check before proposing an alternative, append new ones
 - [.skogai/docs/architecture.md](.skogai/docs/architecture.md) — hub ↔ CLI picture, invocation flow, `build_report`/`run` split
 - [.skogai/docs/context.md](.skogai/docs/context.md) — exact `SKOGAI*` path resolution rules
