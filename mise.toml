@@ -57,12 +57,13 @@ case "$level" in
   *) echo "bump: level must be patch|minor|major|X.Y.Z, got '$level'" >&2; exit 2 ;;
 esac
 if git rev-parse -q --verify "refs/tags/v$new" >/dev/null; then echo "bump: tag v$new already exists" >&2; exit 1; fi
+grep -q '^## \[Unreleased\]$' CHANGELOG.md || { echo "bump: CHANGELOG.md has no '## [Unreleased]' section" >&2; exit 1; }
+grep -q "^\[Unreleased\]: .*/compare/v$cur\.\.\.HEAD$" CHANGELOG.md || { echo "bump: CHANGELOG.md needs '[Unreleased]: .../compare/v$cur...HEAD'" >&2; exit 1; }
 echo "bump: $cur -> $new" >&2
 sed -i "0,/^version = \"$cur\"/s//version = \"$new\"/" Cargo.toml
 cargo update --workspace --quiet
 got=$(cargo metadata --no-deps --format-version 1 | jq -r '.packages[] | select(.name=="skogai") | .version')
 [ "$got" = "$new" ] || { echo "bump: Cargo.toml says $got, expected $new" >&2; exit 1; }
-grep -q '^## \[Unreleased\]$' CHANGELOG.md || { echo "bump: CHANGELOG.md has no '## [Unreleased]' section" >&2; exit 1; }
 sed -i "s/^## \[Unreleased\]$/## [Unreleased]\n\n## [$new] - $(date +%F)/" CHANGELOG.md
 sed -i "s|^\[Unreleased\]: \(.*\)/compare/v$cur\.\.\.HEAD$|[Unreleased]: \1/compare/v$new...HEAD\n[$new]: \1/compare/v$cur...v$new|" CHANGELOG.md
 [ "${usage_no_check:-false}" = "true" ] || mise run check
