@@ -29,14 +29,18 @@ bin="$(find "$work" -type f -name skogai -perm -u+x | head -1)"
 [ -n "$bin" ] || fail "archive has no skogai binary"
 
 # Run with an isolated home and hub so nothing on this machine leaks in.
+# Run from the hub dir so the caller's checkout (and its .skogai/) is never found.
 export HOME="$work/home" SKOGAI="$work/hub"
+export XDG_CONFIG_HOME="$HOME/.config" XDG_STATE_HOME="$HOME/.local/state"
 mkdir -p "$HOME" "$SKOGAI/.skogai"
-unset SKOGAI_LOCAL_DIR SKOGAI_CONFIG_DIR SKOGAI_STATE_DIR SKOGAI_SYSTEM_DIR SKOGAI_COMMANDS SKOGAI_LOG
+unset SKOGAI_LOCAL_DIR SKOGAI_CONFIG_DIR SKOGAI_STATE_DIR SKOGAI_SYSTEM_DIR SKOGAI_COMMANDS SKOGAI_LOG SKOGAI_JSON
+cd "$SKOGAI"
 
 got="$("$bin" --version)"
 [ "$got" = "skogai ${tag#v}" ] || fail "--version says '$got', expected 'skogai ${tag#v}'"
-"$bin" usage | grep -q '^name' || fail "usage printed no spec"
-diff <("$bin" usage) "$work/skogai.usage.kdl" >/dev/null || fail "usage differs from the released skogai.usage.kdl"
+"$bin" usage >"$work/actual.usage.kdl" || fail "usage failed"
+grep -q '^name' "$work/actual.usage.kdl" || fail "usage printed no spec"
+diff "$work/actual.usage.kdl" "$work/skogai.usage.kdl" >/dev/null || fail "usage differs from the released skogai.usage.kdl"
 "$bin" --json env | jq -e . >/dev/null || fail "env --json is not JSON"
 "$bin" --json commands | jq -e . >/dev/null || fail "commands --json is not JSON"
 "$bin" --json doctor | jq -e '.checks | length > 0' >/dev/null || fail "doctor --json has no checks"
