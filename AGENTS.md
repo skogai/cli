@@ -40,6 +40,7 @@
 Read the doc for the area you touch; each is one hop from here. Claude Code also auto-loads the matching `.claude/rules/*.md` (path-scoped invariants) when you open files in that area.
 
 - [FEATURES.md](FEATURES.md) — what the CLI does, what must keep working, known gaps, 2.0 candidates
+- [ROADMAP.md](ROADMAP.md) — commands other SkogAI repos plan or prototype for `skogai`, by milestone, with sources and open questions
 - [DECISIONS.md](DECISIONS.md) — settled choices; check before proposing an alternative, append new ones
 - [.skogai/docs/architecture.md](.skogai/docs/architecture.md) — hub ↔ CLI picture, invocation flow, `build_report`/`run` split
 - [.skogai/docs/context.md](.skogai/docs/context.md) — exact `SKOGAI*` path resolution rules
@@ -54,7 +55,7 @@ Work items live as issues on `skogai/skogai` (milestones: Agent mail → Hub as 
 
 - [README.md](README.md) — install, commands, extension model
 - [CHANGELOG.md](CHANGELOG.md) — release history; add entries under `Unreleased` with each change
-- [mise.toml](mise.toml) — local dev tasks (`build`, `test`, `lint`, `fmt`, `check`, `usage`, `manpage`, `bump [patch|minor|major|X.Y.Z] [--push]` to cut a release)
+- [mise.toml](mise.toml) — local dev tasks (`build`, `test`, `lint`, `fmt`, `check`, `usage`, `manpage`, `bump [patch|minor|major|X.Y.Z] [--no-push]` cuts and pushes a release, `container:test` builds and smoke-tests in a clean container)
 - [hk.pkl](hk.pkl) — git hook and lint definitions
 - [skills/skogai/SKILL.md](skills/skogai/SKILL.md) — published agent skill
 - [.github/workflows/release.yml](.github/workflows/release.yml) — build, usage/manpage export, packslip signing
