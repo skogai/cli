@@ -23,9 +23,15 @@
 # The archive's sha256 is checked against the release's signed packslip
 # manifest (packslip.sigstore.json). The signature itself is not verified here:
 # that needs cosign or mise. Needs: curl, tar, sha256sum or shasum, base64.
+#
+# SKOGAI_INSTALL_DOWNLOAD_URL and SKOGAI_INSTALL_RAW_URL replace the GitHub
+# release-download and raw-file bases; scripts/test-install.sh points them at
+# a local file:// mirror.
 set -eu
 
 repo="skogai/cli"
+download_url="${SKOGAI_INSTALL_DOWNLOAD_URL:-https://github.com/$repo/releases/download}"
+raw_url="${SKOGAI_INSTALL_RAW_URL:-https://raw.githubusercontent.com/$repo}"
 version=""
 prefix="${SKOGAI_INSTALL_PREFIX:-}"
 claude=false
@@ -94,7 +100,7 @@ fi
 
 work="$(mktemp -d)"
 trap 'rm -rf "$work"' EXIT INT TERM
-base="https://github.com/$repo/releases/download/$tag"
+base="$download_url/$tag"
 
 if [ "$installed" = "$version" ] && [ "$force" = false ]; then
   say "skogai $version is already installed at $bin_dir/skogai"
@@ -117,10 +123,11 @@ else
   tar -xzf "$work/$asset" -C "$work"
   [ -f "$work/skogai" ] || die "$asset has no skogai binary"
   mkdir -p "$bin_dir"
-  # Copy then rename, so a running skogai is never overwritten in place.
-  cp "$work/skogai" "$bin_dir/.skogai.new"
-  chmod 755 "$bin_dir/.skogai.new"
-  mv -f "$bin_dir/.skogai.new" "$bin_dir/skogai"
+  # Copy to a per-run temp file in the same dir, then rename: a running skogai
+  # is never overwritten in place, and overlapping installs never share a file.
+  new="$(mktemp "$bin_dir/.skogai.XXXXXX")"
+  cp "$work/skogai" "$new" && chmod 755 "$new" && mv -f "$new" "$bin_dir/skogai" \
+    || { rm -f "$new"; die "could not install into $bin_dir"; }
 
   if curl -fsSL -o "$work/skogai.1" "$base/skogai.1"; then
     mkdir -p "$man_dir" && cp "$work/skogai.1" "$man_dir/skogai.1" \
@@ -133,12 +140,12 @@ fi
 
 case ":$PATH:" in
   *":$bin_dir:"*) ;;
-  *) say "note: $bin_dir is not on PATH" ;;
+  *) say "note: $bin_dir is not on PATH; add it with: export PATH=\"$bin_dir:\$PATH\" (and put that line in ~/.profile to keep it)" ;;
 esac
 
 if [ "$claude" = true ]; then
   skill_dir="${CLAUDE_CONFIG_DIR:-$HOME/.claude}/skills/skogai"
-  skill_url="https://raw.githubusercontent.com/$repo/$tag/skills/skogai/SKILL.md"
+  skill_url="$raw_url/$tag/skills/skogai/SKILL.md"
   if curl -fsSL -o "$work/SKILL.md" "$skill_url"; then
     mkdir -p "$skill_dir"
     cp "$work/SKILL.md" "$skill_dir/SKILL.md"

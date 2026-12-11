@@ -32,6 +32,8 @@ jobs:
         run: cargo clippy --all-targets -- -D warnings
       - name: Run tests
         run: cargo test
+      - name: Test scripts/install.sh offline
+        run: sh scripts/test-install.sh
       - name: Smoke check usage spec and manpage
         run: |
           cargo build --locked

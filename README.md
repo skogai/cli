@@ -33,7 +33,11 @@ As the setup script of a Claude Code cloud environment, add `--claude` to also i
 curl -fsSL https://raw.githubusercontent.com/skogai/cli/master/scripts/install.sh | sh -s -- --claude
 ```
 
-`--version X.Y.Z` pins a release, `--prefix DIR` changes where it goes, `--force` reinstalls.
+`--version X.Y.Z` pins a release, `--prefix DIR` changes where it goes, `--force` reinstalls. If it installs into `~/.local/bin` and that isn't on `PATH`, add it, and keep it for later shells:
+
+```sh
+echo 'export PATH="$HOME/.local/bin:$PATH"' >> ~/.profile && . ~/.profile
+```
 
 ## Commands
 

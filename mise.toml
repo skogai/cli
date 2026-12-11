@@ -23,9 +23,13 @@ run = [
   "cargo clippy --all-targets -- -D warnings",
 ]
 
+[tasks."test:install"]
+description = "Test scripts/install.sh offline against a fake release"
+run = "sh scripts/test-install.sh"
+
 [tasks.check]
 description = "Run lint and test suite"
-depends = ["lint", "test"]
+depends = ["lint", "test", "test:install"]
 
 [tasks.usage]
 description = "Print the generated usage KDL spec"
