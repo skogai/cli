@@ -29,5 +29,10 @@ The draft step makes sure a release is never visible without its signature. If a
 - Actions are pinned by commit SHA with the version in a comment. Keep it that way when bumping.
 
 ## From a cloud session
+Pushing to `master` and pushing tags in `skogai/cli` are refused (403), and tag creation through the API is blocked. A cloud thread releases by merging instead:
 
-Pushing to `master` and pushing tags in `skogai/cli` are refused (403), and tag creation through the API is blocked. A release from a cloud thread is therefore: a PR with the version bump (`Cargo.toml`, `Cargo.lock`, and `CHANGELOG.md` with `Unreleased` moved under the new version and date), merge it, then the person tags the merged commit on their machine: `git fetch origin master && git tag -a vX.Y.Z -m "Release vX.Y.Z" origin/master && git push origin vX.Y.Z`. Don't suggest `mise run bump` for that step, because it would bump the version again.
+1. Open a PR with the version bump: `Cargo.toml`, `Cargo.lock`, and `CHANGELOG.md` with `Unreleased` moved under `## [X.Y.Z] - date` and the compare links updated.
+2. Merge it. When `ci` passes on master, `tag-release.yml` sees a `Cargo.toml` version with no tag, checks `CHANGELOG.md` has its section, creates an annotated `vX.Y.Z` tag on that commit, and dispatches `release.yml` on the tag. A run dispatched on `refs/tags/vX.Y.Z` signs as `release.yml@refs/tags/vX.Y.Z`, the same identity as a pushed tag.
+3. Once the release is published, run `mise run smoke-release vX.Y.Z` (`scripts/smoke-release.sh`): it downloads the Linux binary and usage spec through the REST API into a temp dir and checks `--version`, `usage` (identical to the released spec), `env`, `commands`, `doctor` and exit code 2 for an unknown command. It does not verify the signature; `mise install` does that.
+
+`tag-release.yml` needs no secret: it creates the tag and the dispatch with its own `GITHUB_TOKEN` (`contents: write`, `actions: write`). A tag made with `GITHUB_TOKEN` starts no workflows, which is why it dispatches `release.yml` itself; `release.yml` refuses to run on anything but a tag. A tag pushed by hand still starts `release.yml` through `push`, and `tag-release.yml` then finds the tag and does nothing.

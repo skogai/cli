@@ -1,0 +1,84 @@
+# Tag a release once CI is green on master: when Cargo.toml carries a version
+# that has no vX.Y.Z tag yet, tag that commit, then start release.yml on the
+# tag with workflow_dispatch.
+#
+# A tag pushed with GITHUB_TOKEN starts no workflows, but a workflow_dispatch
+# made with it does. Dispatched on refs/tags/vX.Y.Z, release.yml signs with the
+# same Sigstore identity (release.yml@refs/tags/vX.Y.Z) as a pushed tag, so no
+# deploy key or other secret is needed, and cloud sessions release by merging
+# a bump PR.
+name: tag-release
+
+permissions: {}
+
+on:
+  workflow_run:
+    workflows: [ci]
+    types: [completed]
+    branches: [master]
+
+concurrency:
+  group: tag-release
+
+jobs:
+  check:
+    if: github.event.workflow_run.conclusion == 'success' && github.event.workflow_run.event == 'push'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+    outputs:
+      tag: ${{ steps.version.outputs.tag }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ github.event.workflow_run.head_sha }}
+          persist-credentials: false
+      - name: Find an untagged version
+        id: version
+        env:
+          SHA: ${{ github.event.workflow_run.head_sha }}
+          REPO_URL: ${{ github.server_url }}/${{ github.repository }}.git
+        run: |
+          set -euo pipefail
+          version="$(awk -F'"' '/^\[package\]/{in_pkg=1; next} /^\[/{in_pkg=0} in_pkg && /^version[[:space:]]*=/{print $2; exit}' Cargo.toml)"
+          tag="v${version}"
+          if git ls-remote --exit-code --tags "$REPO_URL" "refs/tags/${tag}" >/dev/null; then
+            echo "${tag} already exists; nothing to do."
+            exit 0
+          fi
+          # Only release a commit that is still master's head, so a later push wins.
+          head="$(git ls-remote "$REPO_URL" refs/heads/master | cut -f1)"
+          if [ "$head" != "$SHA" ]; then
+            echo "master moved on (${head}); the run for that commit will tag it."
+            exit 0
+          fi
+          if ! grep -q "^## \[${version}\] - " CHANGELOG.md; then
+            echo "::error::CHANGELOG.md has no '## [${version}] - <date>' section; not tagging ${tag}"
+            exit 1
+          fi
+          echo "tag=${tag}" >> "$GITHUB_OUTPUT"
+
+  tag:
+    needs: check
+    if: needs.check.outputs.tag != ''
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: write
+      actions: write
+    steps:
+      - name: Tag the commit and start release.yml on it
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          SHA: ${{ github.event.workflow_run.head_sha }}
+          TAG: ${{ needs.check.outputs.tag }}
+        run: |
+          set -euo pipefail
+          obj="$(gh api "repos/${GITHUB_REPOSITORY}/git/tags" \
+            -f tag="$TAG" -f message="Release ${TAG}" -f object="$SHA" -f type=commit \
+            -f 'tagger[name]=github-actions[bot]' \
+            -f 'tagger[email]=41898282+github-actions[bot]@users.noreply.github.com' --jq .sha)"
+          gh api "repos/${GITHUB_REPOSITORY}/git/refs" -f ref="refs/tags/${TAG}" -f sha="$obj" >/dev/null
+          gh workflow run release.yml --repo "$GITHUB_REPOSITORY" --ref "$TAG"
+          echo "Tagged ${TAG} at ${SHA} and dispatched release.yml on it." >> "$GITHUB_STEP_SUMMARY"

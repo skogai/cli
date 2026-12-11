@@ -58,7 +58,7 @@ Each of these was checked against `master` on 2026-12-06.
 
 ## 2.0 candidates
 
-This is a proposal for discussion, grouped by the hub milestones, in roadmap order.
+This is a proposal for discussion, grouped by the hub milestones, in roadmap order. The commands other repos plan for `skogai` are collected in [ROADMAP.md](ROADMAP.md).
 
 **Before 2.0, small fixes:** issue 1 (hub marker), issue 6 (help text), and pushing `v0.2.0`.
 

@@ -41,9 +41,18 @@ Follows the hub's `.skogai/docs/research/lod.md`:
 - `FEATURES.md`: the feature inventory and gaps for roadmap planning. `DECISIONS.md`: this file.
 - L3 symbol outlines are generated (rust-analyzer, ctags), never written by hand.
 
+## 2026-12-10 Releases are tagged by CI, not by hand
+
+Cloud sessions can't push tags, so `tag-release.yml` tags a new `Cargo.toml` version after `ci` passes on master. Calling `release.yml` as a reusable workflow was rejected because it would change the ref in that identity.
+
+2026-12-11: no deploy key. `tag-release.yml` creates the tag with `GITHUB_TOKEN` and dispatches `release.yml` on it (`workflow_dispatch` at `refs/tags/vX.Y.Z`); the signing identity is still `release.yml@refs/tags/vX.Y.Z`, and packslip pins the workflow and repository, not the trigger event.
+
+## 2026-12-11 Every change is a release
+
+Each change bumps the `Cargo.toml` version (patch for fixes, minor for features) with its `CHANGELOG.md` section, and merges straight to master, so `tag-release.yml` releases it.
+
 ## 2026-12-11 Installs and updates stay outside the binary
 
 - No `skogai self-update`. On a hub, mise's `packslip:` backend installs and upgrades `skogai` and verifies its Sigstore signature (`mise up`); a binary that replaced itself would skip that check and leave mise's install records wrong.
 - Where there is no mise (Claude Code cloud containers, CI), `scripts/install.sh` installs or updates from a release. It is a shell script because it has to run before `skogai` exists. `--claude` makes it a cloud environment's setup script: it also installs the skill and prints `skogai doctor`, never failing the setup on doctor's verdict.
 - A `skogai setup` that changes the machine waits for the write-command conventions in "Hub as one command" (`effect=write`, `--dry-run`, exit 4). It would be `doctor --fix`: each doctor check gets its fix, so `setup` and `doctor` never disagree. Not `init`, which the dot `apply` spec already uses for "apply on an empty dot".
-

@@ -9,6 +9,10 @@ permissions: {}
 on:
   push:
     tags: ["v*"]
+  # tag-release.yml dispatches this on refs/tags/vX.Y.Z, because its
+  # GITHUB_TOKEN tag push starts no workflows. The signing identity is the
+  # same as for a pushed tag. A dispatch on a branch fails the version check.
+  workflow_dispatch:
 
 concurrency:
   group: release-${{ github.ref_name }}
@@ -31,6 +35,10 @@ jobs:
           persist-credentials: false
       - name: Verify tag matches Cargo.toml version
         run: |
+          if [ "$GITHUB_REF_TYPE" != "tag" ]; then
+            echo "::error::release.yml must run on a v* tag, not $GITHUB_REF_TYPE $GITHUB_REF_NAME"
+            exit 1
+          fi
           pkg_version="$(awk -F'"' '/^\[package\]/{in_pkg=1; next} /^\[/{in_pkg=0} in_pkg && /^version[[:space:]]*=/{print $2; exit}' Cargo.toml)"
           expected_tag="v${pkg_version}"
           if [ "$GITHUB_REF_NAME" != "$expected_tag" ]; then

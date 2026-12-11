@@ -7,6 +7,7 @@
 - This repo (`skogai/cli`) is vendored into the hub at `/home/skogix/skogai/.skogai/src/cli/` as a git submodule.
 - Commit, tag, and push inside this directory; update the hub's gitlink commit separately in `/home/skogix/skogai`.
 - Pushing a `v*` tag triggers `.github/workflows/release.yml` (cross-platform binaries + Sigstore-signed packslip manifest). Tag must match `Cargo.toml` version (`vX.Y.Z`).
+- `.github/workflows/tag-release.yml` creates that tag and dispatches `release.yml` on it once `ci` passes on master with a new `Cargo.toml` version (no secret needed), so merging a bump PR is a release. Every change bumps the version (patch for fixes, minor for features) and is merged straight to master.
 
 ## Dev Environment & Gotchas
 
@@ -39,6 +40,7 @@
 Read the doc for the area you touch; each is one hop from here. Claude Code also auto-loads the matching `.claude/rules/*.md` (path-scoped invariants) when you open files in that area.
 
 - [FEATURES.md](FEATURES.md) — what the CLI does, what must keep working, known gaps, 2.0 candidates
+- [ROADMAP.md](ROADMAP.md) — commands other SkogAI repos plan or prototype for `skogai`, by milestone, with sources and open questions
 - [DECISIONS.md](DECISIONS.md) — settled choices; check before proposing an alternative, append new ones
 - [.skogai/docs/architecture.md](.skogai/docs/architecture.md) — hub ↔ CLI picture, invocation flow, `build_report`/`run` split
 - [.skogai/docs/context.md](.skogai/docs/context.md) — exact `SKOGAI*` path resolution rules
