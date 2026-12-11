@@ -6,6 +6,11 @@ Entries before 0.2.0 were reconstructed from git history.
 
 ## [Unreleased]
 
+### Added
+
+- `tag-release.yml`: once CI passes on master, a `Cargo.toml` version without a tag is tagged automatically (needs the `RELEASE_DEPLOY_KEY` secret), which starts `release.yml`.
+- `mise run smoke-release [vX.Y.Z]` (`scripts/smoke-release.sh`): downloads a published release's Linux binary and checks it in a throwaway directory.
+
 ## [0.2.1] - 2026-12-10
 
 ### Added
@@ -18,7 +23,7 @@ Entries before 0.2.0 were reconstructed from git history.
 
 ## [0.2.0] - 2026-12-10
 
-The `skogai` binary, usage spec, man page and skill are unchanged from 0.1.3. This release adds the changelog and the repository's knowledge base.
+The `skogai` binary, usage spec, man page and skill are unchanged from 0.1.3. This release adds the changelog and the repository's knowledge base. It was never tagged; 0.2.1 is the first release that carries it.
 
 ### Added
 
@@ -58,8 +63,8 @@ The `skogai` binary, usage spec, man page and skill are unchanged from 0.1.3. Th
 - First release: the `skogai` CLI scaffold with its usage spec, and the signed packslip release workflow.
 
 [Unreleased]: https://github.com/skogai/cli/compare/v0.2.1...HEAD
-[0.2.1]: https://github.com/skogai/cli/compare/v0.2.0...v0.2.1
-[0.2.0]: https://github.com/skogai/cli/compare/v0.1.3...v0.2.0
+[0.2.1]: https://github.com/skogai/cli/compare/v0.1.3...v0.2.1
+[0.2.0]: https://github.com/skogai/cli/compare/v0.1.3...4637a74
 [0.1.3]: https://github.com/skogai/cli/compare/v0.1.2...v0.1.3
 [0.1.2]: https://github.com/skogai/cli/compare/v0.1.1...v0.1.2
 [0.1.1]: https://github.com/skogai/cli/compare/v0.1.0...v0.1.1

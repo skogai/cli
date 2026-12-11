@@ -35,6 +35,11 @@ run = "cargo run --quiet -- usage"
 description = "Print the generated troff man page"
 run = "cargo run --quiet -- manpage"
 
+[tasks.smoke-release]
+description = "Download a published release and smoke-test its Linux binary in a temp dir"
+usage = 'arg "[tag]" help="vX.Y.Z (default: latest release)"'
+run = 'scripts/smoke-release.sh ${usage_tag:-}'
+
 [tasks."container:build"]
 description = "Build the skogai container image; fmt, clippy and tests run inside the build"
 run = '${CONTAINER_ENGINE:-$(command -v podman || command -v docker)} build -f .skogai/container/Containerfile -t skogai-cli:dev .'
