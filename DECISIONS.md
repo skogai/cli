@@ -43,4 +43,8 @@ Follows the hub's `.skogai/docs/research/lod.md`:
 
 ## 2026-12-10 Releases are tagged by CI, not by hand
 
-Cloud sessions can't push tags, so `tag-release.yml` tags a new `Cargo.toml` version after `ci` passes on master. It pushes with a write deploy key (`RELEASE_DEPLOY_KEY`) rather than `GITHUB_TOKEN`, so the tag push starts `release.yml` and the Sigstore identity stays `release.yml` on a `refs/tags/v*` ref. Calling `release.yml` as a reusable workflow was rejected because it would change the ref in that identity.
+Cloud sessions can't push tags, so `tag-release.yml` tags a new `Cargo.toml` version after `ci` passes on master. It pushes the tag with `GITHUB_TOKEN` and then dispatches `release.yml` on the tag's ref, because a `GITHUB_TOKEN` tag push starts no workflows but a `workflow_dispatch` does. packslip continuity compares the workflow path, not the ref or trigger, so the identity is unchanged. (A deploy key was tried first and dropped on 2026-12-11: no secrets to manage.) Calling `release.yml` as a reusable workflow was rejected because it would change the ref in that identity.
+
+## 2026-12-11 Every change is a release
+
+Each PR bumps the version (patch by default, minor for a new command or flag) and puts its changelog lines under the new `## [X.Y.Z] - date` section, so merging it publishes it through `tag-release.yml`. Threads merge their own PRs once CI is green.

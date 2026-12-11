@@ -1,10 +1,10 @@
 # Tag a release once CI is green on master: when Cargo.toml carries a version
-# that has no vX.Y.Z tag yet, tag that commit and push the tag, which starts
-# release.yml as if a person had pushed it.
+# that has no vX.Y.Z tag yet, tag that commit, push the tag and start
+# release.yml on it.
 #
-# The push uses the RELEASE_DEPLOY_KEY secret (a deploy key with write access),
-# because tags pushed with GITHUB_TOKEN do not trigger other workflows. This
-# lets cloud sessions, which can't push tags, release by merging a bump PR.
+# A tag pushed with GITHUB_TOKEN starts no workflows, so this job dispatches
+# release.yml on the tag's ref itself (workflow_dispatch is exempt from that
+# rule). The signing identity is release.yml's path either way.
 name: tag-release
 
 permissions: {}
@@ -19,8 +19,6 @@ concurrency:
   group: tag-release
 
 jobs:
-  # Decide without the deploy key, so a push with nothing to tag stays green
-  # even where RELEASE_DEPLOY_KEY is not set.
   check:
     if: github.event.workflow_run.conclusion == 'success' && github.event.workflow_run.event == 'push'
     runs-on: ubuntu-latest
@@ -65,29 +63,23 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 5
     permissions:
-      contents: read
+      contents: write
+      actions: write
     steps:
-      - name: Require the deploy key
-        env:
-          HAS_KEY: ${{ secrets.RELEASE_DEPLOY_KEY != '' }}
-        run: |
-          if [ "$HAS_KEY" != "true" ]; then
-            echo "::error::RELEASE_DEPLOY_KEY is not set; see .skogai/docs/release.md, or tag ${{ needs.check.outputs.tag }} by hand"
-            exit 1
-          fi
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           ref: ${{ github.event.workflow_run.head_sha }}
-          ssh-key: ${{ secrets.RELEASE_DEPLOY_KEY }}
           fetch-depth: 1
-      - name: Push the tag
+      - name: Push the tag and start release.yml
         env:
           SHA: ${{ github.event.workflow_run.head_sha }}
           TAG: ${{ needs.check.outputs.tag }}
+          GH_TOKEN: ${{ github.token }}
         run: |
           set -euo pipefail
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           git tag -a "$TAG" -m "Release ${TAG}" "$SHA"
           git push origin "refs/tags/${TAG}"
-          echo "Pushed ${TAG} at ${SHA}; release.yml takes it from here." >> "$GITHUB_STEP_SUMMARY"
+          gh workflow run release.yml --repo "$GITHUB_REPOSITORY" --ref "$TAG"
+          echo "Pushed ${TAG} at ${SHA} and started release.yml on it." >> "$GITHUB_STEP_SUMMARY"

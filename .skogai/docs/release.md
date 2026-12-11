@@ -25,10 +25,10 @@ The draft step makes sure a release is never visible without its signature. If a
 - Actions are pinned by commit SHA with the version in a comment. Keep it that way when bumping.
 
 ## From a cloud session
-Pushing to `master` and pushing tags in `skogai/cli` are refused (403), and tag creation through the API is blocked. A cloud thread releases by merging instead:
+Pushing to `master` and pushing tags in `skogai/cli` are refused (403), and tag creation through the API is blocked. A cloud thread releases by merging instead, and every PR is a release:
 
-1. Open a PR with the version bump: `Cargo.toml`, `Cargo.lock`, and `CHANGELOG.md` with `Unreleased` moved under `## [X.Y.Z] - date` and the compare links updated.
+1. Bump the version in the PR itself (patch by default, minor for a new command or flag): `Cargo.toml`, `Cargo.lock`, and `CHANGELOG.md` with `Unreleased` moved under `## [X.Y.Z] - date` and the compare links updated.
 2. Merge it. When `ci` passes on master, `tag-release.yml` sees a `Cargo.toml` version with no tag, checks `CHANGELOG.md` has its section, and pushes an annotated `vX.Y.Z` tag on that commit. The tag starts `release.yml` as usual, so the Sigstore identity does not change.
 3. Once the release is published, run `mise run smoke-release vX.Y.Z` (`scripts/smoke-release.sh`): it downloads the Linux binary and usage spec through the REST API into a temp dir and checks `--version`, `usage` (identical to the released spec), `env`, `commands`, `doctor` and exit code 2 for an unknown command. It does not verify the signature; `mise install` does that.
 
-`tag-release.yml` pushes with the `RELEASE_DEPLOY_KEY` secret, because a tag pushed with `GITHUB_TOKEN` starts no workflows. Setup, once: `ssh-keygen -t ed25519 -N '' -C skogai-cli-release -f release_key`, add `release_key.pub` under Settings → Deploy keys with write access, store `release_key` as the Actions secret `RELEASE_DEPLOY_KEY`, then delete both files. A push with no new version stays green without the secret; a new version without it fails with that message, and the person can still tag by hand: `git fetch origin master && git tag -a vX.Y.Z -m "Release vX.Y.Z" origin/master && git push origin vX.Y.Z` (not `mise run bump`, which would bump again).
+`tag-release.yml` pushes the tag with `GITHUB_TOKEN`, which starts no workflows, so it then runs `gh workflow run release.yml --ref vX.Y.Z`. `release.yml` accepts `workflow_dispatch` only on a tag ref that equals the `Cargo.toml` version. No secrets are involved. If a release ever needs a manual tag: `git fetch origin master && git tag -a vX.Y.Z -m "Release vX.Y.Z" origin/master && git push origin vX.Y.Z` (not `mise run bump`, which would bump again).

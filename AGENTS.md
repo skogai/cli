@@ -7,7 +7,7 @@
 - This repo (`skogai/cli`) is vendored into the hub at `/home/skogix/skogai/.skogai/src/cli/` as a git submodule.
 - Commit, tag, and push inside this directory; update the hub's gitlink commit separately in `/home/skogix/skogai`.
 - Pushing a `v*` tag triggers `.github/workflows/release.yml` (cross-platform binaries + Sigstore-signed packslip manifest). Tag must match `Cargo.toml` version (`vX.Y.Z`).
-- `.github/workflows/tag-release.yml` pushes that tag itself once `ci` passes on master with a new `Cargo.toml` version (deploy key secret `RELEASE_DEPLOY_KEY`), so merging a bump PR is a release.
+- `.github/workflows/tag-release.yml` pushes that tag itself once `ci` passes on master with a new `Cargo.toml` version and dispatches `release.yml` on it, so merging a PR that bumps the version is a release. Every PR bumps the version (patch; minor for a new command or flag) and adds its `CHANGELOG.md` section.
 
 ## Dev Environment & Gotchas
 

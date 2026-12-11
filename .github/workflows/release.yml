@@ -9,6 +9,10 @@ permissions: {}
 on:
   push:
     tags: ["v*"]
+  # tag-release.yml dispatches this on the new tag's ref, because a tag pushed
+  # with GITHUB_TOKEN does not start workflows. The Sigstore identity is the
+  # same (this file's path); the version check below rejects non-tag refs.
+  workflow_dispatch:
 
 concurrency:
   group: release-${{ github.ref_name }}
@@ -33,7 +37,7 @@ jobs:
         run: |
           pkg_version="$(awk -F'"' '/^\[package\]/{in_pkg=1; next} /^\[/{in_pkg=0} in_pkg && /^version[[:space:]]*=/{print $2; exit}' Cargo.toml)"
           expected_tag="v${pkg_version}"
-          if [ "$GITHUB_REF_NAME" != "$expected_tag" ]; then
+          if [ "$GITHUB_REF_TYPE" != "tag" ] || [ "$GITHUB_REF_NAME" != "$expected_tag" ]; then
             echo "::error::Tag $GITHUB_REF_NAME does not match Cargo.toml version ($expected_tag)"
             exit 1
           fi
