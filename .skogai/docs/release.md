@@ -18,6 +18,10 @@ The draft step makes sure a release is never visible without its signature. If a
 
 `cli-spec/usage=asset:skogai.usage.kdl`, `man=asset:skogai.1`, `skill/skogai=repo:skills/skogai`. mise installs only static man pages, so the man page must be an asset, not `exec:`. `mise skills sync` links the skill at the matching version.
 
+## Installing without mise
+
+`scripts/install.sh` installs a release where mise isn't available, which includes Claude Code cloud containers (they can't reach the mise installer). It resolves `latest` through the `/releases/latest` redirect, not the API, checks the archive's sha256 against the in-toto subject list inside `packslip.sigstore.json`, and installs the binary and man page; `--claude` adds the skill from the tag's `skills/skogai/SKILL.md`. It relies on asset names staying `skogai-<target>.tar.gz` with the binary at the archive root, so keep them when touching `release.yml`.
+
 ## Hard constraints
 
 - **Never rename `release.yml`.** The workflow path is part of the Sigstore identity that installed hubs verify, so renaming it breaks upgrades until every hub's pin is migrated.

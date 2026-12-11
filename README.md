@@ -19,6 +19,22 @@ man skogai                           # installed automatically from the release 
 mise skills sync                     # links the version-matched skogai agent skill
 ```
 
+### Without mise (containers, Claude Code cloud sessions)
+
+`scripts/install.sh` downloads a release into `/usr/local` (or `~/.local` when that isn't writable) and checks the archive's sha256 against the release's packslip manifest. It doesn't verify the Sigstore signature; mise does. Running it again is the update.
+
+```sh
+curl -fsSL https://raw.githubusercontent.com/skogai/cli/master/scripts/install.sh | sh
+```
+
+As the setup script of a Claude Code cloud environment, add `--claude` to also install the agent skill into `~/.claude/skills/skogai` and print `skogai doctor` to the setup log:
+
+```sh
+curl -fsSL https://raw.githubusercontent.com/skogai/cli/master/scripts/install.sh | sh -s -- --claude
+```
+
+`--version X.Y.Z` pins a release, `--prefix DIR` changes where it goes, `--force` reinstalls.
+
 ## Commands
 
 All commands support `--json` (`SKOGAI_JSON`), `-q/--quiet`, `-v/--verbose`, and `--color <auto|always|never>`. Stdout is reserved for data/JSON; diagnostics go to stderr.
