@@ -72,6 +72,10 @@ Entries before 0.2.0 were reconstructed from git history.
 - `mise run smoke-release [vX.Y.Z]` (`scripts/smoke-release.sh`): downloads a published release's Linux binary and checks it in a throwaway directory.
 - `scripts/install.sh`: installs or updates `skogai` from a GitHub release on machines without mise, checking the archive's sha256 against the release's packslip manifest. `--claude` also installs the version-matched agent skill and prints `skogai doctor`, for a Claude Code cloud environment's setup script.
 
+### Changed
+
+- Every change is released: each PR bumps the version and adds its changelog section.
+
 ## [0.2.1] - 2026-12-10
 
 ### Added
