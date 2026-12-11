@@ -22,21 +22,41 @@ Also scanned, with nothing found that belongs in the CLI: `podman`, `harness`, `
 
 ## How to read an entry
 
-- **Shape:** *built-in* lives in `src/cli/` and goes through a release. *External* is a `skogai-<name>` executable found by `src/ext.rs` and can ship without a release. The CLI contract keeps built-ins "few and read-only" (DECISIONS.md, 2026-11-28), so a write command starts out as an external unless a decision says otherwise.
+- **Shape:** *built-in* lives in `src/cli/` and goes through a release. *External* is a `skogai-<name>` executable found by `src/ext.rs` and can ship without a release. Built-ins are few, and since 2026-12-11 they may write when they declare an `effect` (DECISIONS.md).
 - **Effect:** `read`, `write` or `destructive`, as `build_usage_spec()` would annotate it.
 - **State:** *spec'd* means a written spec exists. *prototype* means working code exists in another repo or language. *idea* means it is only mentioned.
 
-## Milestone 0: before 2.0
+## Milestone 0: before 2.0 (do first)
 
 From FEATURES.md, "Known issues" and "2.0 candidates". These fixes are needed before any new command:
 
-- [ ] Require a hub marker (`.skogai/config/mise.toml`) when the hub is detected (FEATURES.md issue 1).
+- [ ] Require a hub marker (`.skogai/config/mise.toml`) when the hub is detected (FEATURES.md issue 1). This is urgent now: the hub's gitlink is at `v0.3.1`, past `f9ed037`, so the bug has shipped to the hub. `find_hub_dir` still matches any `.skogai/` (`src/context.rs:201-203`).
 - [ ] Fix the stale doctor one-line help (issue 6).
-- [ ] Finish release housekeeping (issue 8). On 2026-12-10 `v0.2.1` was tagged, but its GitHub release is still a draft, `v0.1.3` is the newest published release, and the empty `v0.1.2` draft is still there. Open PR #13 moves tagging into CI.
+- [ ] Finish release housekeeping (issue 8). All that is left is the empty `v0.1.2` draft release. As of 2026-12-11, `v0.2.1`, `v0.3.0` and `v0.3.1` are published, and CI tags releases (#13 merged).
 - [ ] Pass `--json`, `-q`, `-v` and `--color` to externals as `SKOGAI_JSON=1` etc. (issue 2). Every external below depends on it.
 - [ ] Print errors as structured JSON on stderr when `--json` is set (issue 3).
 
+## Next: `skogai doctor --fix`
+
+Owner, 2026-12-11: after milestone 0, the next step is `doctor --fix`, so `skogai` can install and manage its own hub (DECISIONS.md, "Built-ins may write; `doctor --fix` is next"). It is the first built-in that writes, and it is pulled ahead of milestones 1 and 2. The hub's `DECISIONS.md` roadmap order hasn't been updated for this yet.
+
+A first pass, check by check, from `.skogai/docs/doctor.md`. None of these fixes has been designed or built:
+
+| Check | Fix | Notes |
+|---|---|---|
+| `local_dir`, `config_dir`, `state_dir` | create the dir | Safe and idempotent |
+| `mise_config_env` | write `~/.config/environment.d/50-skogai-mise.conf` through `fs::atomic_write` | Takes effect after a re-login, so the result is "fixed, re-login needed" |
+| `mise_tools` | `mise install` in the hub | |
+| `submodules` | `git submodule update --init` for submodules that aren't initialised | Never moves a submodule that has local commits or changes |
+| `fnox_age_key` wrong mode | `chmod 600` | Never creates or copies a key |
+| `skogai_completions` | write the completion file for the user's shell | The path depends on the shell, so it needs a decision |
+| `mise_activated`, `fnox_secrets`, `hub_dir`, `git` | no fix; prints the manual step | A child process can't activate the parent shell or create secrets |
+
+Contract: every fix is idempotent, the report shows `fixed`, `unchanged` or `manual` for each check, `--dry-run` lists the fixes without making them, and a failed fix exits `4`.
+
 ## Milestone 1: agent mail (hub milestone "Agent mail in the skogai CLI")
+
+**Parked on 2026-12-11.** Real mail through agentmail waits (DECISIONS.md). A way for agents and the owner to talk through the CLI is still wanted, but its shape is open. The entries below are kept as input for it.
 
 The order is set by hub `DECISIONS.md:16-22`. The identity rule is at hub `DECISIONS.md:5-13`.
 
@@ -50,7 +70,7 @@ The order is set by hub `DECISIONS.md:16-22`. The identity rule is at hub `DECIS
 | `skogai mail reply <id>` | external | write | spec'd | hub issue #3 |
 | `skogai mail mailboxes`, `mail thread <id>`, `inbox --since/--before`, `mail archive`, `mail unread` | external | read/write | idea; waits on the API | hub issue #4 (agentmail API: paging, since, archive, unread, `GET /api/mailboxes`, threads) |
 
-Prerequisite outside this repo: `AGENTMAIL_TOKEN` in the hub's `fnox.toml`, granted to the mail command only through `mise x --secrets` (hub issue #2). Later: per-agent tokens (hub issue #6). The issue says to promote `skogai-mail` to a built-in once it works. That conflicts with "built-ins are read-only", because `send` writes, so the promotion needs a decision.
+Prerequisite outside this repo: `AGENTMAIL_TOKEN` in the hub's `fnox.toml`, granted to the mail command only through `mise x --secrets` (hub issue #2). Later: per-agent tokens (hub issue #6). The issue says to promote `skogai-mail` to a built-in once it works. Since built-ins may now write (DECISIONS.md 2026-12-11), that is allowed.
 
 Owner backlog items that fit here, both about identity:
 
@@ -61,16 +81,9 @@ Owner backlog items that fit here, both about identity:
 
 Per hub `DECISIONS.md:21`, this milestone puts "agent tasks, submodule sync, gitlink bumps behind `skogai`". These are the first write commands. FEATURES.md lines 68-71 list what they need: `effect=write|destructive` used for real, `fs::atomic_write`, exit `4` on apply failure, and doctor checks that become fixes.
 
-### The write convention (decision needed first)
+### The write convention
 
-FEATURES.md line 69 proposes a `--dry-run` flag. Every write command already in SkogAI works the other way round: it prints the plan, and writes only with `--apply`.
-
-- agentmail: "every mutating task is dry-run without --apply" (`AGENTS.md:39`)
-- cloudflare: every mutating task, e.g. `mise-tasks/dns/add:2` "(dry-run unless --apply)"
-- runner: `module add` "prints the plan unless --apply" (`best-argc-version/modules/core/argc.sh:368`), `improve` and `memory index` are "pure unless --apply" (`modules/runner/argc.sh:42`, `modules/memory/argc.sh:51`)
-- dash: `plan` is pure and `apply` is the only writer (`dash-skogai/type/tool/skogai.md:34-44`)
-
-Recommendation: adopt "plan by default, write with `--apply`", recorded in DECISIONS.md before the first write command.
+Decided in DECISIONS.md (2026-12-11, "Write commands write when run"): normal commands write when they are run, with no `--apply` gate. The mise tasks in agentmail, cloudflare and runner use `--apply`. Their rebuilt `skogai` commands drop it.
 
 ### Commands
 
@@ -78,10 +91,10 @@ Recommendation: adopt "plan by default, write with `--apply`", recorded in DECIS
 |---|---|---|---|---|
 | `skogai tasks [--json]`: list mise tasks tagged `agent` | built-in or external | read | idea | hub `AGENTS.md:16` (`mise tasks ls --tag agent --json`) |
 | `skogai tasks run <name>` | external | write | idea | hub `AGENTS.md:16` (`mise run --tag agent`) |
-| `skogai sync [--apply]`: submodules initialised and on their tracked branch | external | write | idea; its check exists in `doctor` (`src/cli/doctor/submodules.rs`) | hub `DECISIONS.md:21` |
-| `skogai bump <submodule> [--apply]`: move a gitlink and commit "Bump <name> to <sha>" | external | write | idea; done by hand today (hub log: "Bump cli submodule to 4637a74") | hub `DECISIONS.md:21` |
+| `skogai sync`: submodules initialised and on their tracked branch | external | write | idea; its check exists in `doctor` (`src/cli/doctor/submodules.rs`) | hub `DECISIONS.md:21` |
+| `skogai bump <submodule>`: move a gitlink and commit "Bump <name> to <sha>" | external | write | idea; done by hand today (hub log: "Bump cli submodule to 4637a74") | hub `DECISIONS.md:21` |
 | `skogai doctor --fix` | built-in, write mode | write | idea | FEATURES.md line 71 |
-| `skogai config get\|set\|unset\|list\|env\|files` | external (`skogai-config`) | read/write | prototype: `v0.0.1` tagged, the mise-backed 0.0.2 on master | skogai2-cli `AGENTS.md:107-120`, `docs/config.md`; runner `modules/core/argc.sh:25-119`; monorepo proposal U1 (`03-unified-proposal.md:39`) |
+| `skogai config get\|set\|unset\|list\|env\|files` | Rust, shape open | read/write | prototype in bash, to be rebuilt in Rust (DECISIONS.md 2026-12-11): `v0.0.1` tagged, the mise-backed 0.0.2 on master | skogai2-cli `AGENTS.md:107-120`, `docs/config.md`; runner `modules/core/argc.sh:25-119`; monorepo proposal U1 (`03-unified-proposal.md:39`) |
 | `skogai check [<dot>]`: type-check a `.skogai` dir | external | read | spec'd; runs today as `mise run dash:check` | dash `type/tool/skogai.md:19-28`; runner `TODO.md:19` |
 | `skogai resolve [<dot>]`: the resolved layers, with the layer each value came from | external | read | spec'd | dash `type/tool/skogai.md:30-32` |
 | `skogai plan [<dot>]`: the patch `apply` would make | external | read | spec'd | dash `type/tool/skogai.md:34-36` |
@@ -89,7 +102,7 @@ Recommendation: adopt "plan by default, write with `--apply`", recorded in DECIS
 
 Notes:
 
-- `skogai-config` is already named like an extension. skogai2-cli installs it as `/usr/bin/skogai-config` (skogai2-cli `AGENTS.md` layout table). Once that package is installed, `skogai config …` should resolve through `src/ext.rs` with no work in this repo. That is unverified: `skogai-config` is not on `PATH` on this machine. The cheapest first step is to prove it, not to port the code.
+- `skogai config` is rebuilt in Rust, not adopted from bash (DECISIONS.md 2026-12-11). The bash `skogai-config` and its `docs/config.md` are the spec for the port.
 - `check / resolve / plan / apply` have three open questions upstream: where a dot records its dash ref, merge semantics per field, and how a type declares a derived file (runner `TODO.md:11,12,18`).
 
 ## Milestone 3: orchestration (hub milestone #4, no issues yet)
@@ -103,7 +116,7 @@ Per hub `DECISIONS.md:22`, this milestone covers "herdr and work orders; builds 
 | `skogai wo new --to human` and `skogai wo answer` (picker) | external | write | spec'd | core `HANDOVER.md:87,130` |
 | Dispatch: one work order to one repo in a worktree, in an hc/herdr pane the owner can watch | external | write | spec'd (pilot) | core `HANDOVER.md:106-136`; monorepo proposal `mise run wo:dispatch` (`03-unified-proposal.md:88`); hub `.skogai/docs/hc.md` |
 | `skogai send <prompt> [files] [--schema]`: one typed agent call, JSON out | external | write (spends model calls) | prototype (argc) | runner `modules/runner/argc.sh:22-40` |
-| `skogai improve`: an agent edits files and prints the patch; writes only with `--apply` | external | write | prototype (argc) | runner `modules/runner/argc.sh:42-85` |
+| `skogai improve`: an agent edits files and prints the patch | external | write | prototype (argc) | runner `modules/runner/argc.sh:42-85` |
 | `skogai journal prompts\|harvest`: read a session journal back, and pick out decisions, todos and learnings | external | read / write | prototype (argc) | runner `modules/runner/argc.sh:169-230` |
 | `skogai agent <name> [cmd]`: one launcher that runs an agent as its own unix user with one env allowlist | external | write | spec'd | monorepo proposal U2 (`03-unified-proposal.md:46-53`) |
 
@@ -138,7 +151,6 @@ From FEATURES.md lines 75-82. These make new commands cheap and safe for agents:
 
 ## Open questions for the owner
 
-1. **Write convention:** plan by default with `--apply` (as in agentmail, cloudflare, runner and dash), or `--dry-run` (FEATURES.md line 69)?
-2. **Commands or mise tasks:** proposal U3 (`03-unified-proposal.md:61-63`) makes mise tasks the command interface in every repo. Hub `DECISIONS.md:21` puts hub work behind `skogai`. Is U3 superseded for hub-level commands, or should `skogai tasks` be the bridge between the two?
-3. **Config:** keep `skogai-config` from `skogai2/cli` (bash, already an extension by name), or rebuild it in Rust as a built-in?
-4. **Promoting mail:** the read-only built-in rule and hub issue #3's "promote to built-in later" conflict. Which one gives way?
+The questions on the write convention, config and promoting mail were answered on 2026-12-11 and are recorded in DECISIONS.md.
+
+1. **Mise tasks as commands:** proposal U3 (`03-unified-proposal.md:61-63`) makes mise tasks the command interface in every repo, and hub `DECISIONS.md:21` puts hub work behind `skogai`. The owner asked "make mise tasks into commands as well?" One way to do that: `skogai` lists mise tasks tagged `agent` as commands (`skogai <task>` runs `mise run <task>`). They would get completion from the task's usage spec through the same mount that externals use. This is open until the owner confirms the shape.

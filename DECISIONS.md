@@ -16,7 +16,7 @@ Settled choices for the `skogai` CLI. Check here before proposing an alternative
 
 - Stdout is data only; diagnostics go to stderr. `--json` / `SKOGAI_JSON` switches built-ins to JSON.
 - Exit codes: `0` ok or check verdict ("rejection is a value"), `1` runtime, `2` usage, `3` policy/`--strict`, `4` IO/apply. External commands pass their own code through.
-- Built-ins are few and read-only. Anything else is an external `skogai-<name>` executable. Built-ins and `RESERVED_COMMANDS` always win over externals.
+- Built-ins are few and read-only (2026-12-11: they may write, see "Built-ins may write"). Anything else is an external `skogai-<name>` executable. Built-ins and `RESERVED_COMMANDS` always win over externals.
 - `skogai env` reports an allowlist of keys. It never dumps env vars or fnox secrets.
 
 ## 2026-11-30 Extension completion via mount
@@ -56,3 +56,16 @@ Each change bumps the `Cargo.toml` version (patch for fixes, minor for features)
 - No `skogai self-update`. On a hub, mise's `packslip:` backend installs and upgrades `skogai` and verifies its Sigstore signature (`mise up`); a binary that replaced itself would skip that check and leave mise's install records wrong.
 - Where there is no mise (Claude Code cloud containers, CI), `scripts/install.sh` installs or updates from a release. It is a shell script because it has to run before `skogai` exists. `--claude` makes it a cloud environment's setup script: it also installs the skill and prints `skogai doctor`, never failing the setup on doctor's verdict.
 - A `skogai setup` that changes the machine waits for the write-command conventions in "Hub as one command" (`effect=write`, `--dry-run`, exit 4). It would be `doctor --fix`: each doctor check gets its fix, so `setup` and `doctor` never disagree. Not `init`, which the dot `apply` spec already uses for "apply on an empty dot".
+
+## 2026-12-11 Write commands write when run
+
+Answer to ROADMAP open question 1: "No need for --apply for normal commands." A normal write command writes when it is run. No `--apply` gate, which differs from the mise tasks in agentmail, cloudflare and runner. `--dry-run` previews where a preview helps. `effect=write|destructive` in the spec is what tells an agent a command changes things. `skogai apply` from the dash spec is a command name, not a flag, so it is not affected.
+
+## 2026-12-11 Prototypes are rebuilt in Rust
+
+Answer to ROADMAP open question 3: "rebuild everything into rust with mise+usage+etc". The bash/argc prototypes in `skogai2/*` (`skogai-config`, runner modules, core) are design input, not code to adopt. Each one is rebuilt in Rust on the same stack as this binary: clap, `usage-lib`, installed through mise. Whether a rebuilt command is a built-in or a separate `skogai-<name>` binary is decided per command.
+
+## 2026-12-11 Built-ins may write; `doctor --fix` is next
+
+- The "few and read-only" rule for built-ins changes to: built-ins are few, and a built-in that writes declares `effect=write` (or `destructive`) in `build_usage_spec()` and follows "Write commands write when run". The first one is `skogai doctor --fix` (see "Installs and updates stay outside the binary"), so `skogai` can set up and manage its own hub.
+- Real agent mail (`skogai/agentmail`, hub issues #2–#6) is parked. A way for agents and the owner to talk through the CLI stays on the roadmap, but its shape is open.
