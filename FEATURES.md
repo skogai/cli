@@ -46,7 +46,7 @@ These are load-bearing. A 2.0 can add to them but should not break them without 
 
 Each of these was checked against `master` on 2026-12-06.
 
-1. **The hub is found wrongly inside the vendored submodule.** Hub detection takes the nearest ancestor that has any `.skogai/` directory. Since `f9ed037` this repo has its own `.skogai/commands/`, so inside `$hub/.skogai/src/cli`, `SKOGAI` resolves to the submodule and doctor skips the hub's mise checks. This is reproduced with a copy of the hub layout. It has shipped: the hub's gitlink is at `v0.3.1`. Setting `SKOGAI` works around it. The fix is to require a hub marker, for example `.skogai/config/mise.toml`.
+1. **Fixed in 0.3.2: the hub was found wrongly inside the vendored submodule.** Hub detection took the nearest ancestor with any `.skogai/` directory. This repo has its own `.skogai/commands/`, so inside `$hub/.skogai/src/cli`, `SKOGAI` resolved to the submodule and doctor skipped the hub's mise checks (seen with v0.3.1 on the hub). Detection now looks for the hub marker `.skogai/config/mise.toml` first.
 2. **Global flags don't reach externals.** `skogai --json demo` runs the demo in text mode. `--json`, `-q`, `-v` and `--color` are consumed by skogai and not passed on, for example as `SKOGAI_JSON=1`.
 3. **Errors are text only.** With `--json`, an error is still `error: …` on stderr with no JSON form. That is fine for humans, but an agent has only the exit code.
 4. **`--color` and `-v` are no-ops.** No built-in prints color, and nothing calls `verbose_diag`.
@@ -60,7 +60,7 @@ Each of these was checked against `master` on 2026-12-06.
 
 This is a proposal for discussion, grouped by the hub milestones, in roadmap order. The commands other repos plan for `skogai` are collected in [ROADMAP.md](ROADMAP.md).
 
-**Before 2.0, small fixes:** issue 1 (hub marker), issue 6 (help text), and deleting the `v0.1.2` draft.
+**Before 2.0, small fixes:** issue 6 (help text), and deleting the `v0.1.2` draft.
 
 **Agent mail (next milestone, 6 open issues):**
 - Identity in `skogai env` and a doctor warning when `SKOGAI_AGENT` is unset (hub #1).

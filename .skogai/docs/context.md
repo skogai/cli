@@ -11,7 +11,7 @@ level: L2
 | Value | First match wins |
 | --- | --- |
 | git root | nearest ancestor of cwd (inclusive) with a `.git` **file or dir**, so inside a submodule it is the submodule |
-| `SKOGAI` (hub) | `$SKOGAI`, else nearest ancestor (inclusive) with a `.skogai/` dir, else none |
+| `SKOGAI` (hub) | `$SKOGAI`, else nearest ancestor (inclusive) with the hub marker `.skogai/config/mise.toml`, else nearest ancestor with a `.skogai/` dir, else none |
 | `SKOGAI_LOCAL_DIR` | `$SKOGAI_LOCAL_DIR` (relative is joined to git root, else cwd), else `<git root>/.skogai`, else `<cwd>/.skogai` if it exists, else `<hub>/.skogai`, else `<cwd>/.skogai` |
 | `SKOGAI_CONFIG_DIR` | `$SKOGAI_CONFIG_DIR`, else `$XDG_CONFIG_HOME/skogai`, else `~/.config/skogai` |
 | `SKOGAI_STATE_DIR` | `$SKOGAI_STATE_DIR`, else `$XDG_STATE_HOME/skogai`, else `~/.local/state/skogai` |
@@ -23,7 +23,7 @@ level: L2
 
 ## Non-obvious consequences
 
-- **Any `.skogai/` dir looks like a hub.** This repo has `.skogai/commands/`, so inside the vendored submodule `$hub/.skogai/src/cli` the hub resolves to the submodule itself unless `SKOGAI` is set. This is a known bug, listed in [FEATURES.md](../../FEATURES.md).
+- **The hub marker comes before the nearest `.skogai/`.** This repo has its own `.skogai/commands/`, so inside the vendored submodule `$hub/.skogai/src/cli` a plain `.skogai/` search would find the submodule. The marker finds the real hub. The `.skogai/` fallback is there only so that a hub missing its config still gets doctor's `mise_hub_config` warning.
 - The local dir follows the git root, not the hub. In a submodule it is the submodule's `.skogai/`, which is how `skogai demo` works with no setup.
 - `ValueSource::Flag` exists, but only `SKOGAI_JSON` can report it. No path has a flag yet.
 - `skogai env` must stay an allowlist of keys. Never add "print every `SKOGAI_*` var" or anything from fnox.

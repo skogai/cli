@@ -30,7 +30,7 @@ Also scanned, with nothing found that belongs in the CLI: `podman`, `harness`, `
 
 From FEATURES.md, "Known issues" and "2.0 candidates". These fixes are needed before any new command:
 
-- [ ] Require a hub marker (`.skogai/config/mise.toml`) when the hub is detected (FEATURES.md issue 1). This is urgent now: the hub's gitlink is at `v0.3.1`, past `f9ed037`, so the bug has shipped to the hub. `find_hub_dir` still matches any `.skogai/` (`src/context.rs:201-203`).
+- [x] Require a hub marker (`.skogai/config/mise.toml`) when the hub is detected (FEATURES.md issue 1). Fixed in 0.3.2.
 - [ ] Fix the stale doctor one-line help (issue 6).
 - [ ] Finish release housekeeping (issue 8). All that is left is the empty `v0.1.2` draft release. As of 2026-12-11, `v0.2.1`, `v0.3.0` and `v0.3.1` are published, and CI tags releases (#13 merged).
 - [ ] Pass `--json`, `-q`, `-v` and `--color` to externals as `SKOGAI_JSON=1` etc. (issue 2). Every external below depends on it.

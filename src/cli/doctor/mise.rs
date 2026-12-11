@@ -12,7 +12,7 @@ use serde::Deserialize;
 use super::{CheckItem, CheckStatus};
 
 /// Hub config path relative to the hub root; also the value `MISE_DEFAULT_CONFIG_FILENAME` must hold.
-pub const HUB_CONFIG_REL: &str = ".skogai/config/mise.toml";
+pub const HUB_CONFIG_REL: &str = crate::context::HUB_MARKER;
 const ENV_KEY: &str = "MISE_DEFAULT_CONFIG_FILENAME";
 const CATEGORY: &str = "mise";
 

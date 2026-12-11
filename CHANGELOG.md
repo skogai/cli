@@ -6,6 +6,10 @@ Entries before 0.2.0 were reconstructed from git history.
 
 ## [Unreleased]
 
+### Fixed
+
+- Hub detection looks for the nearest ancestor with `.skogai/config/mise.toml` before falling back to the nearest `.skogai/` dir. Inside the vendored `$hub/.skogai/src/cli`, `SKOGAI` used to resolve to the submodule, and `doctor` skipped the hub's mise checks.
+
 ## [0.3.1] - 2026-12-11
 
 ### Fixed

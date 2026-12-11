@@ -195,12 +195,19 @@ pub fn find_git_root(cwd: &Path) -> Option<PathBuf> {
         .map(Path::to_path_buf)
 }
 
-/// Walk ancestors of `cwd` (inclusive) to locate the nearest directory containing a `.skogai`
-/// directory.
+/// The file that marks a directory as the hub, relative to it.
+pub const HUB_MARKER: &str = ".skogai/config/mise.toml";
+
+/// Locate the hub from `cwd`: the nearest ancestor (inclusive) that has [`HUB_MARKER`].
+/// Only when no ancestor has it, the nearest ancestor with any `.skogai` directory.
+///
+/// The marker comes first because repos vendored inside the hub (`$hub/.skogai/src/cli`)
+/// have their own `.skogai/` and would otherwise shadow the hub.
 #[must_use]
 pub fn find_hub_dir(cwd: &Path) -> Option<PathBuf> {
     cwd.ancestors()
-        .find(|dir| dir.join(".skogai").is_dir())
+        .find(|dir| dir.join(HUB_MARKER).is_file())
+        .or_else(|| cwd.ancestors().find(|dir| dir.join(".skogai").is_dir()))
         .map(Path::to_path_buf)
 }
 
@@ -323,6 +330,35 @@ mod tests {
         assert_eq!(ctx.git_root.as_deref(), Some(sub.as_path()));
         assert_eq!(ctx.hub_dir.as_ref().unwrap().path, hub);
         assert_eq!(ctx.hub_dir.as_ref().unwrap().source, ValueSource::Default);
+    }
+
+    #[test]
+    fn hub_marker_wins_over_nearer_skogai_dir() {
+        let tmp = tempdir().unwrap();
+        let hub = tmp.path().join("hub");
+        let sub = hub.join(".skogai/src/cli");
+        fs::create_dir_all(sub.join(".skogai/commands")).unwrap();
+        fs::create_dir_all(hub.join(".skogai/config")).unwrap();
+        fs::write(hub.join(HUB_MARKER), "").unwrap();
+
+        assert_eq!(find_hub_dir(&sub).as_deref(), Some(hub.as_path()));
+        assert_eq!(
+            find_hub_dir(&sub.join("src")).as_deref(),
+            Some(hub.as_path())
+        );
+    }
+
+    #[test]
+    fn hub_falls_back_to_nearest_skogai_dir_without_marker() {
+        let tmp = tempdir().unwrap();
+        let repo = tmp.path().join("repo");
+        fs::create_dir_all(repo.join(".skogai/commands")).unwrap();
+        fs::create_dir_all(repo.join("src")).unwrap();
+
+        assert_eq!(
+            find_hub_dir(&repo.join("src")).as_deref(),
+            Some(repo.as_path())
+        );
     }
 
     #[test]
