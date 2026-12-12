@@ -7,7 +7,7 @@
 # `/plugin configure skogai-events` or in /config. The `enabled` master switch is checked in
 # guard.sh, before anything else runs. Source it with $root set (the git root); it sets:
 #   SKOGAI_EVENTS   event names (globs allowed) to log; * or empty logs every one
-#   SKOGAI_LOG      absolute path of the event log
+#   SKOGAI_EVENTS_LOG absolute path of the event log
 #   SKOGAI_JOURNAL  absolute path of the turn journal
 #   SKOGAI_STATE    absolute path of the state directory
 
@@ -30,7 +30,7 @@ skogai_path() {
 }
 
 SKOGAI_EVENTS=$(skogai_opt events '*')
-SKOGAI_LOG=$(skogai_path log_path .skogai/logs/event.jsonl)
+SKOGAI_EVENTS_LOG=$(skogai_path log_path .skogai/logs/event.jsonl)
 SKOGAI_JOURNAL=$(skogai_path journal_path .skogai/logs/journal.md)
 SKOGAI_STATE=$(skogai_path state_dir .skogai/tmp)
 

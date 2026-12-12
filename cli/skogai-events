@@ -66,6 +66,13 @@ publish() {
     die 1 "session $session is already in the hub ($hub); --force to publish again"
   fi
 
+  # A session nobody prompted (opened and closed) is not worth a hub run.
+  if [[ $force == false ]] &&
+    ! jq -ne --arg s "$session" 'any(inputs; .input.session_id == $s and .event == "UserPromptSubmit")' "$log" >/dev/null; then
+    echo "skogai events: session $session has no prompt; not published (--force to publish anyway)" >&2
+    return 0
+  fi
+
   # The worktree and its HEAD, from the cwd the session's rows carry.
   local cwd revision
   cwd=$(jq -nr --arg s "$session" 'first(inputs | select(.input.session_id == $s)) | .input.cwd // empty' "$log")

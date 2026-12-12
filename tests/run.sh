@@ -130,4 +130,15 @@ check "hub: start and end row for the session, with a reference" \
 check "hub: a session is published once" "1 2" "$(publish publish; echo $?) $(wc -l <"$hub")"
 check "hub: expand returns the detailed rows" "$(wc -l <"$log")" "$(publish expand s1 | wc -l)"
 
+# SessionEnd publishes its session, a session with no prompt is skipped, and
+# an exported SKOGAI_LOG (the hub) never redirects the local log.
+end() { jq -nc --arg s "$1" --arg cwd "$repo/src" '{session_id: $s, cwd: $cwd, hook_event_name: "SessionEnd"}'; }
+row UserPromptSubmit $p '{"prompt": "second session"}' | jq -c '.session_id = "s2"' | "$scripts/append-json.sh"
+end s2 | SKOGAI_LOG=$hub "$scripts/events/SessionEnd.sh"
+end s3 | SKOGAI_LOG=$hub "$scripts/events/SessionEnd.sh"
+check "hub: SessionEnd publishes a prompted session, skips an empty one" "s1 s1 s2 s2" \
+  "$(jq -r .run "$hub" | paste -sd' ')"
+check "hub: SessionEnd rows land in the local log, not the hub" "0 3" \
+  "$(jq -s 'map(select(.event == "SessionEnd")) | length' "$hub") $(jq -s 'map(select(.event == "SessionEnd")) | length' "$log")"
+
 exit $fail

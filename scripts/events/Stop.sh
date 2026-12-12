@@ -17,7 +17,7 @@ if ! root=$(git -C "$cwd" rev-parse --show-toplevel 2>/dev/null); then
 fi
 
 . "$here/../settings.sh"
-log=$SKOGAI_LOG
+log=$SKOGAI_EVENTS_LOG
 journal=$SKOGAI_JOURNAL
 prompt_id=$(jq -r '.prompt_id // empty' <<<"$input")
 

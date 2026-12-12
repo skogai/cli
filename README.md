@@ -53,7 +53,7 @@ skogai log runs                                            # the session is a ru
 skogai events expand <run>                                 # the detailed rows behind it
 ```
 
-A session is one hub run (`run` = `session_id`): a `start` row and an `end` row whose `input` has the goal, counts, and `ref: {log, session_id, from, to, rows}`. Without `--goal`, the goal is the session's first prompt; summarizing it properly, and publishing on `SessionEnd`, are next.
+A session is one hub run (`run` = `session_id`): a `start` row and an `end` row whose `input` has the goal, counts, and `ref: {log, session_id, from, to, rows}`. With `publish_on_end` on (the default), `SessionEnd` does this by itself. Without `--goal`, the goal is the session's first prompt; a real summary is next. Sessions with no prompt are not published.
 
 ## Settings
 
@@ -69,6 +69,7 @@ Mod settings (`userConfig` in `.claude-plugin/plugin.json`). Set them with `/plu
 | `write_state` | `false` | Write `git-diff`, `git-diff-cached` and `wt-step-diff` on `SessionStart`, `UserPromptSubmit` and `Stop` |
 | `state_dir` | `.skogai/tmp` | Where the state files go |
 | `status_line` | `true` | Show `hook: <event>` from the log's last row |
+| `publish_on_end` | `true` | On `SessionEnd`, publish the session to the SkogAI hub (`skogai events publish`, see [above](#publishing-to-the-skogai-hub)) |
 | `stage_on_stop` / `stage_on_prompt` | `false` | `git add -A` at turn end / on prompt submit |
 | `commit_on_stop` / `commit_on_prompt` | `false` | `wt step commit`, skipped when the tree is clean |
 | `merge_on_stop` / `merge_on_prompt` | `false` | `wt merge --no-remove` |

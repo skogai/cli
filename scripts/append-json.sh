@@ -13,7 +13,7 @@ cwd=${cwd:-$PWD}
 root=$(git -C "$cwd" rev-parse --show-toplevel 2>/dev/null || echo "$cwd")
 . "$(dirname "$0")/settings.sh"
 skogai_logs "$event" || exit 0
-log=$SKOGAI_LOG
+log=$SKOGAI_EVENTS_LOG
 mkdir -p "$(dirname "$log")"
 
 # Hooks can fire in parallel (PreToolUse for parallel tool calls), so hold a
