@@ -122,7 +122,7 @@ check "a failed log write exits 1, never 2" 1 \
 # skogai events: a session goes to the hub as start + end with a reference,
 # once, and expand follows the reference back to the detailed rows.
 hub="$repo/hub.jsonl"
-publish() { (cd "$repo/src" && SKOGAI_LOG=$hub SKOGAI_LOCAL_DIR= "$scripts/../bin/skogai-events" "$@" 2>/dev/null); }
+publish() { (cd "$repo/src" && SKOGAI_LOG=$hub SKOGAI_LOCAL_DIR= "$scripts/../cli/skogai-events" "$@" 2>/dev/null); }
 publish publish --goal "test goal"
 check "hub: start and end row for the session, with a reference" \
   "start end|s1|test goal|$(wc -l <"$log")" \

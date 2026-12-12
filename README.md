@@ -44,10 +44,10 @@ tail -f .skogai/logs/event.jsonl | jq -c '{event, action}'
 
 ## Publishing to the SkogAI hub
 
-The event log is the detailed history of one worktree. `skogai events` (in `bin/`, found by the `skogai` CLI once on `PATH`) sends a summary of a session to the SkogAI hub, `$SKOGAI_LOG` (`skogai env` shows it), with only a reference back to the detailed rows:
+The event log is the detailed history of one worktree. `skogai events` (in `cli/`, found by the `skogai` CLI once on `PATH`) sends a summary of a session to the SkogAI hub, `$SKOGAI_LOG` (`skogai env` shows it), with only a reference back to the detailed rows:
 
 ```sh
-ln -s "$PWD/bin/skogai-events" "$PWD/bin/skogai-events.usage.kdl" ~/.local/bin/
+ln -s "$PWD/cli/skogai-events" "$PWD/cli/skogai-events.usage.kdl" ~/.local/bin/
 skogai events publish --goal "what the session was for"   # latest session in this worktree's log
 skogai log runs                                            # the session is a run: started, ended, outcome
 skogai events expand <run>                                 # the detailed rows behind it
