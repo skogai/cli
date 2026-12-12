@@ -119,4 +119,15 @@ check "every event script logs its event" "$events" "$(jq -r .event "$log" | sor
 check "a failed log write exits 1, never 2" 1 \
   "$(row PreModelSwitch $p | CLAUDE_PLUGIN_OPTION_LOG_PATH=/dev/full "$scripts/events/PreModelSwitch.sh" 2>/dev/null; echo $?)"
 
+# skogai events: a session goes to the hub as start + end with a reference,
+# once, and expand follows the reference back to the detailed rows.
+hub="$repo/hub.jsonl"
+publish() { (cd "$repo/src" && SKOGAI_LOG=$hub SKOGAI_LOCAL_DIR= "$scripts/../bin/skogai-events" "$@" 2>/dev/null); }
+publish publish --goal "test goal"
+check "hub: start and end row for the session, with a reference" \
+  "start end|s1|test goal|$(wc -l <"$log")" \
+  "$(jq -r .event "$hub" | paste -sd' ')|$(jq -r 'select(.event == "end") | .run' "$hub")|$(jq -r 'select(.event == "end") | .input.goal' "$hub")|$(jq -r 'select(.event == "end") | .input.ref.rows' "$hub")"
+check "hub: a session is published once" "1 2" "$(publish publish; echo $?) $(wc -l <"$hub")"
+check "hub: expand returns the detailed rows" "$(wc -l <"$log")" "$(publish expand s1 | wc -l)"
+
 exit $fail

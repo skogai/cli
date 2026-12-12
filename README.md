@@ -42,6 +42,19 @@ Tail the log while you use Claude:
 tail -f .skogai/logs/event.jsonl | jq -c '{event, action}'
 ```
 
+## Publishing to the SkogAI hub
+
+The event log is the detailed history of one worktree. `skogai events` (in `bin/`, found by the `skogai` CLI once on `PATH`) sends a summary of a session to the SkogAI hub, `$SKOGAI_LOG` (`skogai env` shows it), with only a reference back to the detailed rows:
+
+```sh
+ln -s "$PWD/bin/skogai-events" "$PWD/bin/skogai-events.usage.kdl" ~/.local/bin/
+skogai events publish --goal "what the session was for"   # latest session in this worktree's log
+skogai log runs                                            # the session is a run: started, ended, outcome
+skogai events expand <run>                                 # the detailed rows behind it
+```
+
+A session is one hub run (`run` = `session_id`): a `start` row and an `end` row whose `input` has the goal, counts, and `ref: {log, session_id, from, to, rows}`. Without `--goal`, the goal is the session's first prompt; summarizing it properly, and publishing on `SessionEnd`, are next.
+
 ## Settings
 
 Mod settings (`userConfig` in `.claude-plugin/plugin.json`). Set them with `/plugin configure skogai-events@skogai-marketplace` or in `/config`; they're stored under `pluginConfigs` in `~/.claude/settings.json`, so they apply to every project. Hooks read them from `CLAUDE_PLUGIN_OPTION_<KEY>` (through `scripts/settings.sh`), the status-line module from `options`. Claude Code exports only the options you have set, so the defaults below are repeated as fallbacks in `scripts/guard.sh` and `scripts/settings.sh`. Run `/reload-plugins` after a change.
