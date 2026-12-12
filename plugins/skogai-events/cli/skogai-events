@@ -1,0 +1,135 @@
+#!/usr/bin/env bash
+# skogai events: publish a summary of a Claude session from a worktree's
+# detailed event log (written by the skogai-events hooks) to the SkogAI hub
+# (`skogai log`), with a reference back to the detailed rows; and follow that
+# reference again. Spec: skogai-events.usage.kdl.
+#
+# Detailed log: $SKOGAI_LOCAL_DIR/logs/event.jsonl (default <git root>/.skogai).
+# Hub:          $SKOGAI_LOG (default $SKOGAI_STATE_DIR/run.jsonl).
+# A session becomes one hub run (run = session_id): a `start` row and an `end`
+# row, which `skogai log runs` reads as started, ended, outcome and verdict.
+# Exit: 0 ok, 1 tool error, 2 usage.
+set -euo pipefail
+
+die() {
+  local code=$1
+  shift
+  echo "skogai events: $*" >&2
+  exit "$code"
+}
+for t in jq git flock; do command -v "$t" >/dev/null || die 1 "$t not found on PATH"; done
+
+if [[ -z ${SKOGAI_LOCAL_DIR:-} ]]; then
+  root=$(git rev-parse --show-toplevel 2>/dev/null) || root=$PWD
+  SKOGAI_LOCAL_DIR=$root/.skogai
+fi
+local_log=${SKOGAI_EVENTS_LOG:-$SKOGAI_LOCAL_DIR/logs/event.jsonl}
+hub=${SKOGAI_LOG:-${SKOGAI_STATE_DIR:-${XDG_STATE_HOME:-$HOME/.local/state}/skogai}/run.jsonl}
+
+usage() {
+  cat <<'EOF'
+Usage: skogai events <command>
+
+  publish [--session <id>] [--goal <text>] [--outcome <outcome>] [--force] [--dry-run]
+      Summarize a session from this worktree's event log into the hub.
+      Default session: the latest one in the log. Default goal: the
+      session's first prompt, first line.
+  expand <run>
+      Print the detailed rows a hub run refers to (unique prefix accepted).
+EOF
+}
+
+# The detailed rows of one session.
+session_rows() { jq -c --arg s "$1" 'select(.input.session_id == $s)' "$2"; }
+
+publish() {
+  local session="" goal="" outcome="" force=false dry=false
+  while (($#)); do
+    case $1 in
+    --session) session=${2:?}; shift 2 ;;
+    --goal) goal=${2:?}; shift 2 ;;
+    --outcome) outcome=${2:?}; shift 2 ;;
+    --force) force=true; shift ;;
+    --dry-run) dry=true; shift ;;
+    *) usage >&2; exit 2 ;;
+    esac
+  done
+  [[ -s $local_log ]] || die 1 "no event log at $local_log"
+  local log
+  log=$(readlink -f "$local_log")
+  # Latest row with a session_id, read from the end.
+  [[ -n $session ]] || session=$(tac "$log" | jq -r '.input.session_id // empty' 2>/dev/null | head -n1 || true)
+  [[ -n $session ]] || die 1 "no row in $log has a session_id; pass --session"
+
+  if [[ $force == false && -f $hub ]] &&
+    jq -e --arg r "$session" 'select(.run == $r and .event == "end")' "$hub" >/dev/null; then
+    die 1 "session $session is already in the hub ($hub); --force to publish again"
+  fi
+
+  # A session nobody prompted (opened and closed) is not worth a hub run.
+  if [[ $force == false ]] &&
+    ! jq -ne --arg s "$session" 'any(inputs; .input.session_id == $s and .event == "UserPromptSubmit")' "$log" >/dev/null; then
+    echo "skogai events: session $session has no prompt; not published (--force to publish anyway)" >&2
+    return 0
+  fi
+
+  # The worktree and its HEAD, from the cwd the session's rows carry.
+  local cwd revision
+  cwd=$(jq -nr --arg s "$session" 'first(inputs | select(.input.session_id == $s)) | .input.cwd // empty' "$log")
+  cwd=$(git -C "${cwd:-.}" rev-parse --show-toplevel 2>/dev/null || echo "${cwd:-$PWD}")
+  revision=$(git -C "$cwd" rev-parse HEAD 2>/dev/null || echo null)
+
+  local rows
+  rows=$(session_rows "$session" "$log" |
+    jq -sc --arg log "$log" --arg goal "$goal" --arg outcome "$outcome" \
+      --arg rev "$revision" --arg cwd "$cwd" --arg s "$session" \
+      --arg id1 "$(cat /proc/sys/kernel/random/uuid)" --arg id2 "$(cat /proc/sys/kernel/random/uuid)" '
+      if length == 0 then error("no rows for session \($s)") else . end |
+      def first_line: split("\n")[0] | if length > 120 then .[:120] + "…" else . end;
+      ([.[] | select(.event == "UserPromptSubmit") | .input.prompt][0] // "" | first_line) as $first |
+      (map(select(.event == "StopFailure" or .event == "PostToolUseFailure")) | length) as $failures |
+      {run: $s, module: "skogai-events", revision: (if $rev == "null" then null else $rev end)} as $base |
+      [ $base + {ts: .[0].ts, event: "start", id: $id1,
+                 input: {source: "skogai-events", worktree: $cwd}},
+        $base + {ts: .[-1].ts, event: "end", id: $id2,
+                 outcome: (if $outcome != "" then $outcome
+                           elif any(.[]; .event == "StopFailure") then "failed" else "done" end),
+                 input: {source: "skogai-events",
+                         goal: (if $goal != "" then $goal else $first end),
+                         verdict: (if $failures > 0 then "\($failures) failures" else "ok" end),
+                         prompts: (map(select(.event == "UserPromptSubmit")) | length),
+                         tool_uses: (map(select(.event == "PostToolUse" or .event == "PostToolUseFailure")) | length),
+                         ref: {log: $log, session_id: $s, from: .[0].ts, to: .[-1].ts, rows: length}}} ]
+      | .[]')
+
+  if [[ $dry == true ]]; then
+    printf '%s\n' "$rows"
+    return
+  fi
+  mkdir -p "$(dirname "$hub")"
+  exec 9>>"$hub"
+  flock -w 5 9 || die 1 "could not lock $hub"
+  printf '%s\n' "$rows" >&9
+  echo "published session $session to $hub" >&2
+}
+
+expand() {
+  (($# == 1)) || { usage >&2; exit 2; }
+  [[ -f $hub ]] || die 1 "no hub at $hub"
+  local ends n
+  ends=$(jq -c --arg p "$1" 'select(.event == "end" and .module == "skogai-events" and (.run | startswith($p)))' "$hub")
+  n=$(grep -c . <<<"$ends" || true)
+  ((n == 1)) || die 1 "$n runs match $1"
+  local log session
+  log=$(jq -r '.input.ref.log' <<<"$ends")
+  session=$(jq -r '.input.ref.session_id' <<<"$ends")
+  [[ -f $log ]] || die 1 "the detailed log is gone: $log"
+  session_rows "$session" "$log"
+}
+
+case ${1:-} in
+publish) shift; publish "$@" ;;
+expand) shift; expand "$@" ;;
+-h | --help | help) usage ;;
+*) usage >&2; exit 2 ;;
+esac

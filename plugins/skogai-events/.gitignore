@@ -1,0 +1,4 @@
+.skogai/logs/
+.skogai/tmp/
+.claude-plugin/types/
+tsconfig.json

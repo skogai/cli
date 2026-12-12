@@ -1,0 +1,12 @@
+cmd events help="Publish Claude session summaries from a worktree's event log to the SkogAI hub, and follow them back" effect=read {
+    cmd publish help="Summarize a session into the hub (\$SKOGAI_LOG) as a start and an end row, with a reference to the detailed log" effect=write {
+        flag "--session <id>" help="Session to publish (default: the latest one in the log)"
+        flag "--goal <text>" help="Summary (default: the session's first prompt, first line)"
+        flag "--outcome <outcome>" help="Outcome (default: failed if a StopFailure was logged, else done)"
+        flag "--force" help="Publish again when the hub already has this session"
+        flag "--dry-run" help="Print the rows instead of writing them"
+    }
+    cmd expand help="Print the detailed rows a hub run refers to" effect=read {
+        arg "<run>" help="Run id (the session id) or a unique prefix"
+    }
+}
