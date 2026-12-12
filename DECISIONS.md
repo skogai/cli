@@ -69,3 +69,7 @@ Answer to ROADMAP open question 3: "rebuild everything into rust with mise+usage
 
 - The "few and read-only" rule for built-ins changes to: built-ins are few, and a built-in that writes declares `effect=write` (or `destructive`) in `build_usage_spec()` and follows "Write commands write when run". The first one is `skogai doctor --fix` (see "Installs and updates stay outside the binary"), so `skogai` can set up and manage its own hub.
 - Real agent mail (`skogai/agentmail`, hub issues #2–#6) is parked. A way for agents and the owner to talk through the CLI stays on the roadmap, but its shape is open.
+
+## 2026-12-12 Claude Code plugins ship from this repo
+
+Owner: "move out to skogai/cli and since the cli and mise already install skills etc we can add plugins as well". The skogai-events plugin moved here from `skogai/skogai-events` as `plugins/skogai-events/` (`git subtree`, history kept), and the repo is now a Claude Code marketplace (`.claude-plugin/marketplace.json`). Next, so a plugin follows the installed CLI version the way `mise skills sync` makes skills follow it: a `skogai plugin path <name>` built-in and a marketplace entry with a `command` source, which Claude Code re-runs once per session. Packslip has no plugin resource kind and mise links only skills, so the binary has to know where its plugins are. The plugin's bash is a prototype under "Prototypes are rebuilt in Rust".

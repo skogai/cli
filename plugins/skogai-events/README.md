@@ -11,14 +11,15 @@ By default it logs every event and shows it in the status line; the journal, the
 ## Installing it
 
 ```sh
-/plugin install skogai-events@skogai-marketplace
+/plugin marketplace add skogai/cli
+/plugin install skogai-events@skogai
 ```
 
-The marketplace is [skogai2/marketplace](https://github.com/skogai2/marketplace). This plugin was `skogai-core` there until 0.11.1; that copy is left as it is for its current users.
+The plugin lives in [skogai/cli](https://github.com/skogai/cli) at `plugins/skogai-events/`, and the repo is its marketplace. It was `skogai/skogai-events` until 2026-12-12, and before that `skogai-core` in [skogai2/marketplace](https://github.com/skogai2/marketplace) until 0.11.1; that copy is left as it is for its current users.
 
 ## Running it
 
-From a checkout of this repo:
+From a checkout of skogai/cli, in `plugins/skogai-events/`:
 
 ```sh
 claude --plugin-dir .
@@ -57,7 +58,7 @@ A session is one hub run (`run` = `session_id`): a `start` row and an `end` row 
 
 ## Settings
 
-Mod settings (`userConfig` in `.claude-plugin/plugin.json`). Set them with `/plugin configure skogai-events@skogai-marketplace` or in `/config`; they're stored under `pluginConfigs` in `~/.claude/settings.json`, so they apply to every project. Hooks read them from `CLAUDE_PLUGIN_OPTION_<KEY>` (through `scripts/settings.sh`), the status-line module from `options`. Claude Code exports only the options you have set, so the defaults below are repeated as fallbacks in `scripts/guard.sh` and `scripts/settings.sh`. Run `/reload-plugins` after a change.
+Mod settings (`userConfig` in `.claude-plugin/plugin.json`). Set them with `/plugin configure skogai-events@skogai` or in `/config`; they're stored under `pluginConfigs` in `~/.claude/settings.json`, so they apply to every project. Hooks read them from `CLAUDE_PLUGIN_OPTION_<KEY>` (through `scripts/settings.sh`), the status-line module from `options`. Claude Code exports only the options you have set, so the defaults below are repeated as fallbacks in `scripts/guard.sh` and `scripts/settings.sh`. Run `/reload-plugins` after a change.
 
 | Key | Default | What it does |
 |---|---|---|

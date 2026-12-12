@@ -6,6 +6,12 @@ Entries before 0.2.0 were reconstructed from git history.
 
 ## [Unreleased]
 
+### Added
+
+- `plugins/skogai-events/`: the skogai-events Claude Code plugin (moved from `skogai/skogai-events` with its history). It logs every hook event to the worktree's `.skogai/logs/event.jsonl` and publishes each session to the hub that `skogai log` reads. `skogai events publish|expand` is its external command, `plugins/skogai-events/cli/skogai-events`.
+- `.claude-plugin/marketplace.json`: the repo is a Claude Code marketplace (`/plugin marketplace add skogai/cli`, then `/plugin install skogai-events@skogai`).
+- CI runs the plugin's tests.
+
 ## [0.3.2] - 2026-12-11
 
 ### Fixed

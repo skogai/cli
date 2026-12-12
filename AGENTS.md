@@ -15,6 +15,11 @@
 - The hub sets `MISE_DEFAULT_CONFIG_FILENAME=.skogai/config/mise.toml` globally. Mise still loads this repo's `mise.toml`, which prepends `./target/debug` to `PATH` so local debug builds shadow the hub's packslip-installed `skogai`.
 - Stay pure Rust in `Cargo.toml` (no OpenSSL/C-bindgen deps) so `cross` Linux builds in `release.yml` need no custom images.
 
+## Claude Code Plugins
+
+- `plugins/<name>/` holds Claude Code plugins that ship with the CLI; `.claude-plugin/marketplace.json` at the root makes the repo their marketplace (`/plugin marketplace add skogai/cli`). Each plugin has its own `CLAUDE.md` and tests; CI runs them.
+- A plugin change still bumps `Cargo.toml` (every change is a release) and its own `plugin.json` `version`, which is what makes installed copies update.
+
 ## CLI & Exit Code Contract
 
 - Global flags: `--json` (`SKOGAI_JSON`), `-q/--quiet`, `-v/--verbose`, `--color <auto|always|never>`.
