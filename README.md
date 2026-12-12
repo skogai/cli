@@ -3,10 +3,10 @@
 A Claude Code plugin for acting upon hook events. Each event we act upon has its own script, every action is logged, and the status line shows the event being acted upon. What it does and why is in [FEATURES.md](FEATURES.md):
 
 - **Event log:** one JSON row per event we act upon in `.skogai/logs/event.jsonl` at the git root.
-- **Diff as handover:** on `Stop`, appends the turn (prompt, reply, tool uses) to `.skogai/journal.md` at the git root and commits only that file (other work and the log are left alone). Optional git steps run `git add -A`, `wt step commit` and `wt merge`.
+- **Diff as handover:** on `Stop`, appends the turn (prompt, reply, tool uses) to `.skogai/logs/journal.md` at the git root and commits only that file (other work and the log are left alone). Optional git steps run `git add -A`, `wt step commit` and `wt merge`.
 - **Status line:** shows `hook: <event>` from the log's last row.
 
-All of it is off until switched on in the [settings](#settings).
+By default it logs every event and shows it in the status line; the journal, the state files and the git steps are off until switched on in the [settings](#settings).
 
 ## Installing it
 
@@ -44,18 +44,18 @@ tail -f .skogai/logs/event.jsonl | jq -c '{event, action}'
 
 ## Settings
 
-Mod settings (`userConfig` in `.claude-plugin/plugin.json`). Set them with `/plugin configure skogai-events@skogai-marketplace` or in `/config`; they're stored under `pluginConfigs` in `~/.claude/settings.json`, so they apply to every project. Hooks read them from `CLAUDE_PLUGIN_OPTION_<KEY>` (through `scripts/settings.sh`), the status-line module from `options`. Run `/reload-plugins` after a change.
+Mod settings (`userConfig` in `.claude-plugin/plugin.json`). Set them with `/plugin configure skogai-events@skogai-marketplace` or in `/config`; they're stored under `pluginConfigs` in `~/.claude/settings.json`, so they apply to every project. Hooks read them from `CLAUDE_PLUGIN_OPTION_<KEY>` (through `scripts/settings.sh`), the status-line module from `options`. Claude Code exports only the options you have set, so the defaults below are repeated as fallbacks in `scripts/guard.sh` and `scripts/settings.sh`. Run `/reload-plugins` after a change.
 
 | Key | Default | What it does |
 |---|---|---|
-| `enabled` | `false` | Master switch. Off: nothing is logged, journaled, written or run |
+| `enabled` | `true` | Master switch. Off: nothing is logged, journaled, written or run |
 | `events` | `*` | Hook events to log, space-separated; globs such as `Post*` work. The journal needs `UserPromptSubmit` and `PostToolUse*`. `MessageDisplay` writes a row per batch of streamed lines, so leave it out for a quieter log |
 | `log_path` | `.skogai/logs/event.jsonl` | Event log, relative to the git root or absolute |
 | `journal` | `false` | On `Stop`, append the turn to the journal and commit only that file |
-| `journal_path` | `.skogai/journal.md` | Turn journal, relative to the git root or absolute |
+| `journal_path` | `.skogai/logs/journal.md` | Turn journal, relative to the git root or absolute |
 | `write_state` | `false` | Write `git-diff`, `git-diff-cached` and `wt-step-diff` on `SessionStart`, `UserPromptSubmit` and `Stop` |
 | `state_dir` | `.skogai/tmp` | Where the state files go |
-| `status_line` | `false` | Show `hook: <event>` from the log's last row |
+| `status_line` | `true` | Show `hook: <event>` from the log's last row |
 | `stage_on_stop` / `stage_on_prompt` | `false` | `git add -A` at turn end / on prompt submit |
 | `commit_on_stop` / `commit_on_prompt` | `false` | `wt step commit`, skipped when the tree is clean |
 | `merge_on_stop` / `merge_on_prompt` | `false` | `wt merge --no-remove` |

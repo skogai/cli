@@ -29,7 +29,7 @@ async function refresh($: any, logPath: string): Promise<void> {
 
 export const register: Register = (on, options: any) => {
   const opts = options ?? {}
-  // Off by default: register no hooks at all unless both switches are on.
+  // Both switches are on by default; register no hooks unless both are.
   // After changing a mod setting, run /reload-plugins.
   if (opts.enabled !== true || opts.status_line !== true) return
   const logPath: string = typeof opts.log_path === 'string' && opts.log_path !== '' ? opts.log_path : LOG

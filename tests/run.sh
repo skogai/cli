@@ -31,13 +31,14 @@ row() { jq -nc --arg e "$1" --arg p "$2" --arg cwd "$repo/src" --argjson x "${3:
 p=11111111-aaaa-bbbb-cccc-000000000000
 other=22222222-aaaa-bbbb-cccc-000000000000
 
-# Off by default: with no mod settings set, nothing is logged or journaled.
-# A switched-off hook exits without reading stdin, so these rows go in as
-# here-strings: a pipe would fail the writer under pipefail.
-"$scripts/events/UserPromptSubmit.sh" <<<"$(row UserPromptSubmit $p '{"prompt": "ignored"}')"
-"$scripts/events/Stop.sh" <<<"$(row Stop $p '{"last_assistant_message": "x"}')"
-check "defaults: no log, no journal, no state" "" \
-  "$(ls -A "$repo/.skogai" 2>/dev/null)"
+# Defaults, with no mod settings set: every event is logged, and nothing else
+# happens (no journal, no state files, nothing staged or committed).
+row UserPromptSubmit $p '{"prompt": "default"}' | "$scripts/events/UserPromptSubmit.sh"
+row Stop $p '{"last_assistant_message": "x"}' | "$scripts/events/Stop.sh"
+check "defaults: log only, nothing journaled, written or staged" \
+  "logs event.jsonl|UserPromptSubmit Stop|" \
+  "$(ls -A "$repo/.skogai") $(ls -A "$repo/.skogai/logs")|$(jq -r .event "$repo/.skogai/logs/event.jsonl" | paste -sd' ')|$(git -C "$repo" diff --cached --name-only)"
+rm -rf "$repo/.skogai"
 
 # Mod settings as Claude Code exports them.
 export CLAUDE_PLUGIN_OPTION_ENABLED=true CLAUDE_PLUGIN_OPTION_JOURNAL=true \
@@ -74,9 +75,9 @@ done
 - Bash: \`echo hi\`
 - Read \`src/a.txt\` (failed)"
 check "journal entry at the git root" "$expected" \
-  "$(sed -E '1s/^## .{16} ·/## <ts> ·/' "$repo/.skogai/journal.md")"
+  "$(sed -E '1s/^## .{16} ·/## <ts> ·/' "$repo/.skogai/logs/journal.md")"
 check "only the journal is committed, never the log" \
-  ".skogai/journal.md" \
+  ".skogai/logs/journal.md" \
   "$(git -C "$repo" show --name-only --format= HEAD)"
 check "work is staged, not committed" "src/a.txt" \
   "$(git -C "$repo" diff --cached --name-only | grep -v '^.skogai/logs/')"
@@ -95,14 +96,14 @@ check "settings: only listed events, at log_path" "PostToolUse ran" \
 commits=$(git -C "$repo" rev-list --count HEAD)
 row Stop $p '{"last_assistant_message": "x"}' | CLAUDE_PLUGIN_OPTION_JOURNAL=false "$scripts/events/Stop.sh"
 check "settings: journal off writes and commits nothing" "1 $commits" \
-  "$(grep -c '^## ' "$repo/.skogai/journal.md") $(git -C "$repo" rev-list --count HEAD)"
+  "$(grep -c '^## ' "$repo/.skogai/logs/journal.md") $(git -C "$repo" rev-list --count HEAD)"
 
 # enabled off: nothing at all.
 before=$(wc -l <"$log")
 CLAUDE_PLUGIN_OPTION_ENABLED=false "$scripts/events/UserPromptSubmit.sh" <<<"$(row UserPromptSubmit $p)"
 CLAUDE_PLUGIN_OPTION_ENABLED=false "$scripts/events/Stop.sh" <<<"$(row Stop $p '{"last_assistant_message": "x"}')"
 check "settings: enabled false logs and journals nothing" "$before 1" \
-  "$(wc -l <"$log") $(grep -c '^## ' "$repo/.skogai/journal.md")"
+  "$(wc -l <"$log") $(grep -c '^## ' "$repo/.skogai/logs/journal.md")"
 
 # hooks.json must be what the generator writes, and every script must log its row.
 check "hooks.json matches generate-hooks-json.sh" 0 \

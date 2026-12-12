@@ -1,7 +1,7 @@
 {
   "name": "skogai-events",
-  "version": "0.12.0",
-  "description": "Acts upon Claude Code hook events with one script per event. Each part (event log, turn journal, diff state files, git steps, status line) is a mod setting, all off by default.",
+  "version": "0.13.0",
+  "description": "Acts upon Claude Code hook events with one script per event. Logs every event and shows it in the status line by default; the turn journal, diff state files and git steps are mod settings, off by default.",
   "author": {
     "name": "Emil Skogsund"
   },
@@ -28,7 +28,7 @@
       "type": "boolean",
       "title": "Journal",
       "description": "On Stop, append the turn (prompt, reply, tool uses) to the journal and commit only that file.",
-      "default": true
+      "default": false
     },
     "journal_path": {
       "type": "string",
@@ -40,7 +40,7 @@
       "type": "boolean",
       "title": "Write state files",
       "description": "On SessionStart, UserPromptSubmit and Stop, write git-diff, git-diff-cached and wt-step-diff to the state directory.",
-      "default": true
+      "default": false
     },
     "state_dir": {
       "type": "string",
@@ -58,37 +58,37 @@
       "type": "boolean",
       "title": "Stage on Stop",
       "description": "git add -A when a turn ends.",
-      "default": true
+      "default": false
     },
     "commit_on_stop": {
       "type": "boolean",
       "title": "Commit on Stop",
       "description": "wt step commit when a turn ends.",
-      "default": true
+      "default": false
     },
     "merge_on_stop": {
       "type": "boolean",
       "title": "Merge on Stop",
       "description": "wt merge --no-remove when a turn ends.",
-      "default": true
+      "default": false
     },
     "stage_on_prompt": {
       "type": "boolean",
       "title": "Stage on prompt",
       "description": "git add -A when a prompt is submitted.",
-      "default": true
+      "default": false
     },
     "commit_on_prompt": {
       "type": "boolean",
       "title": "Commit on prompt",
       "description": "wt step commit when a prompt is submitted.",
-      "default": true
+      "default": false
     },
     "merge_on_prompt": {
       "type": "boolean",
       "title": "Merge on prompt",
       "description": "wt merge --no-remove when a prompt is submitted.",
-      "default": true
+      "default": false
     }
   }
 }

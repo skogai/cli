@@ -4,7 +4,7 @@ Each turn leaves the working tree in a state where `git diff --cached` plus the 
 
 ## Context
 
-1. **Record.** At the end of each turn, append the user's prompt, Claude's reply and the actions taken to `.skogai/journal.md` at the git root.
+1. **Record.** At the end of each turn, append the user's prompt, Claude's reply and the actions taken to `.skogai/logs/journal.md` at the git root.
 2. **Stage.** Then, if switched on, run `git add -A` from the git root. Nothing commits unless that is switched on too; otherwise the user reviews with `git diff --cached` and commits, usually as `WIP`.
 3. **Hand over.** Write the current state as diff files to `.skogai/tmp/` at the git root: `git-diff`, `git-diff-cached` and `wt-step-diff` (`wt step diff`: everything since branching from the default branch, untracked files included). Later, these go into context so a new session or turn starts with the state already known.
 

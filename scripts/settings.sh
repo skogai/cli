@@ -1,9 +1,10 @@
 #!/usr/bin/env bash
 # Reads skogai-events's mod settings: the `userConfig` options in
 # .claude-plugin/plugin.json, which Claude Code exports to every hook as
-# CLAUDE_PLUGIN_OPTION_<KEY>. Set them with `/plugin configure skogai-events`
-# or in /config. The fallbacks here match plugin.json's defaults, for runs
-# outside Claude Code (tests). The `enabled` master switch is checked in
+# CLAUDE_PLUGIN_OPTION_<KEY>, but only for options the user has set (seen on
+# 2.1.345): plugin.json's defaults never reach a hook, so the fallbacks here
+# are the real defaults and must match them. Set them with
+# `/plugin configure skogai-events` or in /config. The `enabled` master switch is checked in
 # guard.sh, before anything else runs. Source it with $root set (the git root); it sets:
 #   SKOGAI_EVENTS   event names (globs allowed) to log; * or empty logs every one
 #   SKOGAI_LOG      absolute path of the event log
@@ -16,7 +17,7 @@ skogai_opt() {
   printf '%s' "${!var-$2}"
 }
 
-# skogai_on <key>: whether a boolean option is true (they all default to false).
+# skogai_on <key>: whether a boolean option is true (all but `enabled` default to false; guard.sh reads that one).
 skogai_on() { [[ $(skogai_opt "$1" false) == true ]]; }
 
 # skogai_path <key> <default>: the option as an absolute path, relative ones
@@ -30,7 +31,7 @@ skogai_path() {
 
 SKOGAI_EVENTS=$(skogai_opt events '*')
 SKOGAI_LOG=$(skogai_path log_path .skogai/logs/event.jsonl)
-SKOGAI_JOURNAL=$(skogai_path journal_path .skogai/journal.md)
+SKOGAI_JOURNAL=$(skogai_path journal_path .skogai/logs/journal.md)
 SKOGAI_STATE=$(skogai_path state_dir .skogai/tmp)
 
 # skogai_logs <event>: whether `events` lets this event into the log.

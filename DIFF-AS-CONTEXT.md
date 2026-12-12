@@ -6,7 +6,7 @@ Concept notes for future work. This is a concept with the goal of being implemen
 
 `git diff --cached` plus the user's message is the full context of a turn.
 
-1. **Claude's turn** ends with an entry appended to `.skogai/journal.md` (the user's prompt, Claude's reply, the actions taken), and then everything is staged.
+1. **Claude's turn** ends with an entry appended to `.skogai/logs/journal.md` (the user's prompt, Claude's reply, the actions taken), and then everything is staged.
 2. **The user** reviews with `git diff --cached` and commits, usually as `WIP`.
 3. **The user's turn** is their message plus whatever they changed and staged themselves.
 
