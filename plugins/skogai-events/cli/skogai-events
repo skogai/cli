@@ -8,7 +8,8 @@
 # Hub:          $SKOGAI_LOG (default $SKOGAI_STATE_DIR/run.jsonl).
 # A session becomes one hub run (run = session_id): a `start` row and an `end`
 # row, which `skogai log runs` reads as started, ended, outcome and verdict.
-# Exit: 0 ok, 1 tool error, 2 usage.
+# Exit: 0 ok, 1 tool error, 2 usage (also an unknown or ambiguous run, as in
+# `skogai log show`). Runs on Linux and macOS: flock is used when present.
 set -euo pipefail
 
 die() {
@@ -17,7 +18,7 @@ die() {
   echo "skogai events: $*" >&2
   exit "$code"
 }
-for t in jq git flock; do command -v "$t" >/dev/null || die 1 "$t not found on PATH"; done
+for t in jq git; do command -v "$t" >/dev/null || die 1 "$t not found on PATH"; done
 
 if [[ -z ${SKOGAI_LOCAL_DIR:-} ]]; then
   root=$(git rev-parse --show-toplevel 2>/dev/null) || root=$PWD
@@ -39,6 +40,17 @@ Usage: skogai events <command>
 EOF
 }
 
+# A random UUID: /proc on Linux, uuidgen on macOS.
+new_id() {
+  if [[ -r /proc/sys/kernel/random/uuid ]]; then
+    cat /proc/sys/kernel/random/uuid
+  elif command -v uuidgen >/dev/null; then
+    uuidgen | tr '[:upper:]' '[:lower:]'
+  else
+    die 1 "no /proc/sys/kernel/random/uuid or uuidgen to make a row id"
+  fi
+}
+
 # The detailed rows of one session.
 session_rows() { jq -c --arg s "$1" 'select(.input.session_id == $s)' "$2"; }
 
@@ -58,7 +70,7 @@ publish() {
   local log
   log=$(readlink -f "$local_log")
   # Latest row with a session_id, read from the end.
-  [[ -n $session ]] || session=$(tac "$log" | jq -r '.input.session_id // empty' 2>/dev/null | head -n1 || true)
+  [[ -n $session ]] || session=$(jq -Rrn 'last(inputs | fromjson? | .input.session_id // empty)' "$log" 2>/dev/null || true)
   [[ -n $session ]] || die 1 "no row in $log has a session_id; pass --session"
 
   if [[ $force == false && -f $hub ]] &&
@@ -83,7 +95,7 @@ publish() {
   rows=$(session_rows "$session" "$log" |
     jq -sc --arg log "$log" --arg goal "$goal" --arg outcome "$outcome" \
       --arg rev "$revision" --arg cwd "$cwd" --arg s "$session" \
-      --arg id1 "$(cat /proc/sys/kernel/random/uuid)" --arg id2 "$(cat /proc/sys/kernel/random/uuid)" '
+      --arg id1 "$(new_id)" --arg id2 "$(new_id)" '
       if length == 0 then error("no rows for session \($s)") else . end |
       def first_line: split("\n")[0] | if length > 120 then .[:120] + "…" else . end;
       ([.[] | select(.event == "UserPromptSubmit") | .input.prompt][0] // "" | first_line) as $first |
@@ -108,18 +120,21 @@ publish() {
   fi
   mkdir -p "$(dirname "$hub")"
   exec 9>>"$hub"
-  flock -w 5 9 || die 1 "could not lock $hub"
+  # macOS has no flock; the two rows then go out in one small append.
+  if command -v flock >/dev/null; then
+    flock -w 5 9 || die 1 "could not lock $hub"
+  fi
   printf '%s\n' "$rows" >&9
   echo "published session $session to $hub" >&2
 }
 
 expand() {
   (($# == 1)) || { usage >&2; exit 2; }
-  [[ -f $hub ]] || die 1 "no hub at $hub"
+  [[ -f $hub ]] || die 2 "no hub at $hub"
   local ends n
   ends=$(jq -c --arg p "$1" 'select(.event == "end" and .module == "skogai-events" and (.run | startswith($p)))' "$hub")
   n=$(grep -c . <<<"$ends" || true)
-  ((n == 1)) || die 1 "$n runs match $1"
+  ((n == 1)) || die 2 "$n runs match $1"
   local log session
   log=$(jq -r '.input.ref.log' <<<"$ends")
   session=$(jq -r '.input.ref.session_id' <<<"$ends")

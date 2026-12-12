@@ -1,6 +1,6 @@
 {
   "name": "skogai-events",
-  "version": "0.14.0",
+  "version": "0.14.1",
   "description": "Acts upon Claude Code hook events with one script per event. Logs every event and shows it in the status line by default; the turn journal, diff state files and git steps are mod settings, off by default.",
   "author": {
     "name": "Emil Skogsund"

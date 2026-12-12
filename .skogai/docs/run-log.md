@@ -1,12 +1,12 @@
 ---
 name: run-log
-description: The run.jsonl contract that skogai log reads, owned by skogai-runner. Read before changing src/cli/log.rs.
+description: The run.jsonl contract that skogai log reads, written by skogai-runner and skogai-events. Read before changing src/cli/log.rs.
 level: L2
 ---
 
 # Run log contract
 
-`skogai log` is a **read-only** reader. It never creates the file or its directory. With a missing file, `log runs` prints nothing and exits `0`, and `log show <run>` reports an unknown run and exits `2`. The writer is `skogai-runner`, which lives outside this repo. The output shape was ported from that runner's `tests/log.bats`, so treat it as an external contract: change it only together with the runner.
+`skogai log` is a **read-only** reader. It never creates the file or its directory. With a missing file, `log runs` prints nothing and exits `0`, and `log show <run>` reports an unknown run and exits `2`. There are two writers. `skogai-runner` lives outside this repo, and the output shape was ported from its `tests/log.bats`, so treat it as an external contract: change it only together with the runner. `skogai events publish` (`plugins/skogai-events/cli/skogai-events`) writes one run per Claude session: a `start` row and an `end` row with `module: "skogai-events"`, `outcome`, `input.verdict`, and `input.ref` pointing back at the worktree's detailed log; `plugins/skogai-events/tests/run.sh` checks it. Its `expand` follows `log show` and exits `2` on an unknown or ambiguous run.
 
 ## Input
 

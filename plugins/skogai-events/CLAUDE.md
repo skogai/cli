@@ -11,7 +11,7 @@ Claude Code plugin `skogai-events`: one script per hook event, each logging a JS
 
 ## Checking a change
 
-- `tests/run.sh`: the scripts, in a throwaway git repo. Needs `bash`, `jq`, `git`, `flock`.
+- `tests/run.sh`: the scripts, in a throwaway git repo. Needs `bash`, `jq`, `git`; `flock` is optional.
 - `claude plugin validate .`
 - `claude -p "reply with just OK" --plugin-dir .`: headless load check.
 

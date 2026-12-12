@@ -129,6 +129,15 @@ check "hub: start and end row for the session, with a reference" \
   "$(jq -r .event "$hub" | paste -sd' ')|$(jq -r 'select(.event == "end") | .run' "$hub")|$(jq -r 'select(.event == "end") | .input.goal' "$hub")|$(jq -r 'select(.event == "end") | .input.ref.rows' "$hub")"
 check "hub: a session is published once" "1 2" "$(publish publish; echo $?) $(wc -l <"$hub")"
 check "hub: expand returns the detailed rows" "$(wc -l <"$log")" "$(publish expand s1 | wc -l)"
+check "hub: expand exits 2 on an unknown run, like skogai log show" 2 "$(publish expand nope >/dev/null; echo $?)"
+# Without flock (macOS), publish still writes, unlocked.
+nolock=$(mktemp -d)
+for t in bash jq git cat dirname mkdir readlink tr uuidgen; do
+  p_=$(command -v "$t" 2>/dev/null) && ln -s "$p_" "$nolock/$t"
+done
+check "hub: publish works without flock" "2" \
+  "$(cd "$repo/src" && PATH=$nolock SKOGAI_LOG=$repo/hub-nolock.jsonl SKOGAI_LOCAL_DIR= "$scripts/../cli/skogai-events" publish --session s1 2>/dev/null; wc -l <"$repo/hub-nolock.jsonl")"
+rm -rf "$nolock"
 
 # SessionEnd publishes its session, a session with no prompt is skipped, and
 # an exported SKOGAI_LOG (the hub) never redirects the local log.

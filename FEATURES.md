@@ -25,7 +25,7 @@ One binary that humans and agents use the same way. mise installs it from signed
 | Extensions | `skogai commands --usage`: each extension's spec from a sidecar `.usage.kdl`, a `#USAGE` header, `--usage` (2s timeout), or a bare pass-through | Done; `examples/commands/` has one template per source | `src/extspec.rs` |
 | Extensions | Live demo extension `skogai demo` inside this repo | Done | `.skogai/commands/` |
 | Doctor | `skogai doctor [--strict] [--json]`: one verdict over path, tool, mise, git, fnox, shell and commands checks; `--strict` exits 3 on a fail | Done, covers every step of the hub's fresh-machine setup (Hub bootstrap milestone, closed) | `src/cli/doctor.rs`, `src/cli/doctor/` |
-| Log | `skogai log runs` / `log show <id>`: read-only reader for the append-only `run.jsonl` written by `skogai-runner` | Done. No writer lives in this repo | `src/cli/log.rs` |
+| Log | `skogai log runs` / `log show <id>`: read-only reader for the append-only `run.jsonl` written by `skogai-runner` and by `skogai events publish` | Done. The only writer in this repo is the skogai-events plugin's bash prototype (`plugins/skogai-events/cli/skogai-events`) | `src/cli/log.rs` |
 | Release | Tag `vX.Y.Z` builds 4 targets, uploads usage spec and man page, signs a packslip manifest through Sigstore, then publishes | Done | `.github/workflows/release.yml` |
 | Release | `mise run bump [patch\|minor\|major\|X.Y.Z] [--no-push]` | Done; pushes commit and tag by default. Since #13, `tag-release.yml` tags a merged version bump, so cloud sessions only need to merge | `mise.toml` |
 | Release | `scripts/install.sh [--claude]`: install or update from a release without mise, sha256 checked against the packslip manifest; `--claude` adds the skill for Claude Code cloud containers | Done; no Sigstore signature check (mise does that) | `scripts/install.sh` |
@@ -71,7 +71,7 @@ This is a proposal for discussion, grouped by the hub milestones, in roadmap ord
 - `fs::atomic_write` and exit `4` on apply failure,
 - doctor checks that become `--fix` actions.
 
-**Orchestration (no issues yet):** herdr and work orders on top of identity and mail. A `run.jsonl` writer would belong here, so `log` reads skogai's own runs.
+**Orchestration (no issues yet):** herdr and work orders on top of identity and mail. A Rust `run.jsonl` writer would belong here, so `log` reads skogai's own runs (today the skogai-events plugin's bash prototype writes one run per Claude session).
 
 **Contract hardening (what would make it "2.0"):**
 - Pass global flags to externals as env (issue 2).

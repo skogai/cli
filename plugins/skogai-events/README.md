@@ -25,7 +25,7 @@ From a checkout of skogai/cli, in `plugins/skogai-events/`:
 claude --plugin-dir .
 ```
 
-The scripts need `bash`, `jq`, `git` and `flock`. Check the plugin without a session:
+The scripts need `bash`, `jq` and `git`. `skogai events publish` locks the hub with `flock` where it exists (Linux) and appends without a lock where it does not (macOS). Check the plugin without a session:
 
 ```sh
 claude plugin validate .

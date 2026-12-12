@@ -6,6 +6,14 @@ Entries before 0.2.0 were reconstructed from git history.
 
 ## [Unreleased]
 
+## [0.4.1] - 2026-12-12
+
+### Fixed
+
+- `skogai events publish` (skogai-events 0.14.1) works on macOS: `flock` is optional, the row ids come from `uuidgen` where there is no `/proc`, and the latest session is found without `tac`. Before, the SessionEnd publish failed silently there.
+- `skogai events expand` exits `2` on an unknown or ambiguous run and on a missing hub, like `skogai log show`.
+- FEATURES.md and `.skogai/docs/run-log.md` name `skogai events publish` as a second `run.jsonl` writer.
+
 ## [0.4.0] - 2026-12-12
 
 ### Added
@@ -89,7 +97,8 @@ The `skogai` binary, usage spec, man page and skill are unchanged from 0.1.3. Th
 
 - First release: the `skogai` CLI scaffold with its usage spec, and the signed packslip release workflow.
 
-[Unreleased]: https://github.com/skogai/cli/compare/v0.4.0...HEAD
+[Unreleased]: https://github.com/skogai/cli/compare/v0.4.1...HEAD
+[0.4.1]: https://github.com/skogai/cli/compare/v0.4.0...v0.4.1
 [0.4.0]: https://github.com/skogai/cli/compare/v0.3.2...v0.4.0
 [0.3.2]: https://github.com/skogai/cli/compare/v0.3.1...v0.3.2
 [0.3.1]: https://github.com/skogai/cli/compare/v0.3.0...v0.3.1
