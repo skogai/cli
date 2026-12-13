@@ -90,7 +90,7 @@ fn usage_spec_roundtrips_and_validates_with_usage_cli() {
         let spec_file = tmp.path().join("skogai.usage.kdl");
         fs::write(&spec_file, &kdl).unwrap();
         let lint = Command::new("usage")
-            .args(["lint", spec_file.to_str().unwrap()])
+            .args(["lint", "--warnings-as-errors", spec_file.to_str().unwrap()])
             .output()
             .unwrap();
         assert!(
@@ -122,6 +122,9 @@ fn manpage_renders_valid_troff_and_hides_internal_commands() {
     assert!(page.contains(".SH SOURCE"));
     assert!(page.contains("SKOGAI_JSON"));
     assert!(page.contains("SKOGAI_LOG"));
+    assert!(page.contains("SKOGAI_COMMANDS"), "env nodes are rendered");
+    assert!(page.contains("skogai log show c0de0001"), "so are examples");
+    assert!(!page.contains("__complete"));
     assert!(
         !page.contains("\\fBmanpage\\fR"),
         "hidden manpage command must not appear in COMMANDS"
@@ -707,6 +710,8 @@ fn sidecar_wins_and_bad_or_slow_specs_fall_back_to_bare() {
     mk("skogai-plain", "exit 1");
     // Hangs on --usage -> killed after the timeout, bare.
     mk("skogai-slow", "sleep 30");
+    mk("skogai-slow2", "sleep 30");
+    mk("skogai-slow3", "sleep 30");
     // Shadowed by a built-in -> not emitted at all.
     mk("skogai-env", "echo 'cmd env'");
 
@@ -716,7 +721,8 @@ fn sidecar_wins_and_bad_or_slow_specs_fall_back_to_bare() {
         .args(["commands", "--usage"])
         .output()
         .unwrap();
-    assert!(started.elapsed() < std::time::Duration::from_secs(10));
+    // Three timeouts of 2s, waited for together.
+    assert!(started.elapsed() < std::time::Duration::from_secs(5));
     assert_eq!(out.status.code(), Some(0), "stderr: {}", stderr_str(&out));
     let spec = parse_mounted(&stdout_str(&out));
     let cmds = &spec.cmd.subcommands;
@@ -788,6 +794,166 @@ fn usage_cli_completes_mounted_external_commands() {
             .iter()
             .any(|w| w == "--count")
     );
+
+    // Values that come from this machine, through `skogai __complete`.
+    let log = tmp.path().join("run.jsonl");
+    fs::write(&log, LOG_FIXTURE).unwrap();
+    let log = log.to_str().unwrap();
+    let has = |words: &[&str], want: &str| {
+        let got = complete(words);
+        assert!(
+            got.iter().any(|w| w.starts_with(want)),
+            "{words:?}: {got:?}"
+        );
+    };
+    has(&["skogai", "log", "--log", log, "show", "e1"], "e1e10004-");
+    has(
+        &["skogai", "log", "--log", log, "runs", "--module", ""],
+        "other",
+    );
+    has(
+        &["skogai", "log", "--log", log, "runs", "--status", ""],
+        "rejected",
+    );
+    has(&["skogai", "help", "g"], "greet");
+}
+
+/// Every extension spec in this repo is used, and lints clean together with the built-ins.
+#[test]
+fn shipped_extension_specs_are_valid() {
+    let tmp = tempdir().unwrap();
+    let root = Path::new(env!("CARGO_MANIFEST_DIR"));
+    let dirs = [
+        examples_commands(),
+        root.join(".skogai/commands"),
+        root.join("plugins/skogai-events/cli"),
+    ];
+    let run = |args: &[&str]| {
+        let out = isolated_cmd(tmp.path(), tmp.path())
+            .env("SKOGAI_COMMANDS", std::env::join_paths(&dirs).unwrap())
+            .env("PATH", tmp.path())
+            .args(args)
+            .output()
+            .unwrap();
+        assert_eq!(out.status.code(), Some(0), "stderr: {}", stderr_str(&out));
+        stdout_str(&out)
+    };
+
+    let report: Value = serde_json::from_str(&run(&["commands", "--json"])).unwrap();
+    let entry = |name: &str| {
+        let all = report["commands"].as_array().unwrap();
+        all.iter().find(|c| c["name"] == name).unwrap().clone()
+    };
+    assert_eq!(entry("greet")["spec"], "sidecar");
+    assert_eq!(entry("hello")["spec"], "script");
+    assert_eq!(entry("demo")["spec"], "sidecar");
+    assert_eq!(entry("greet")["effect"], "read");
+    assert_eq!(entry("doctor")["effect"], "read");
+    // `events` itself reads, `events publish` writes: the worst one counts.
+    assert_eq!(entry("events")["effect"], "write");
+    // Unknown is left out, never reported as safe.
+    assert!(entry("hello").get("effect").is_none());
+
+    let all = run(&["usage", "--all"]);
+    let spec: usage::Spec = all.parse().unwrap();
+    assert!(spec.cmd.mounts.is_empty(), "--all leaves no mount to run");
+    assert!(
+        spec.cmd.subcommands["events"]
+            .subcommands
+            .contains_key("publish")
+    );
+
+    if Command::new("usage").arg("--version").output().is_ok() {
+        let file = tmp.path().join("all.usage.kdl");
+        fs::write(&file, &all).unwrap();
+        let lint = Command::new("usage")
+            .args(["lint", "--warnings-as-errors"])
+            .arg(&file)
+            .output()
+            .unwrap();
+        assert!(lint.status.success(), "{}", stdout_str(&lint));
+    }
+}
+
+#[test]
+fn help_covers_builtins_and_externals() {
+    let tmp = tempdir().unwrap();
+    let help = |args: &[&str]| {
+        isolated_cmd(tmp.path(), tmp.path())
+            .env("SKOGAI_COMMANDS", examples_commands())
+            .arg("help")
+            .args(args)
+            .output()
+            .unwrap()
+    };
+    let builtin = help(&["log", "runs"]);
+    assert_eq!(builtin.status.code(), Some(0));
+    assert!(stdout_str(&builtin).contains("Usage: skogai log runs"));
+
+    let external = help(&["greet"]);
+    assert_eq!(external.status.code(), Some(0), "{}", stderr_str(&external));
+    let page = stdout_str(&external);
+    assert!(page.contains("Usage: skogai greet <name>"), "{page}");
+    assert!(page.contains("skogai greet agent"), "{page}");
+
+    assert!(stdout_str(&help(&[])).contains("Usage: skogai"));
+    for unknown in [["nope", ""], ["log", "nope"], ["greet", "nope"]] {
+        let out = help(&unknown);
+        assert_eq!(out.status.code(), Some(2), "{unknown:?}");
+        assert!(out.stdout.is_empty());
+        assert!(stderr_str(&out).contains("no such command"));
+    }
+}
+
+#[cfg(unix)]
+#[test]
+fn doctor_names_a_broken_extension_spec() {
+    use std::os::unix::fs::PermissionsExt;
+    let tmp = tempdir().unwrap();
+    let (real, linked) = (tmp.path().join("real"), tmp.path().join("linked"));
+    fs::create_dir_all(&real).unwrap();
+    fs::create_dir_all(&linked).unwrap();
+    let exe = real.join("skogai-thing");
+    fs::write(&exe, "#!/bin/sh\n").unwrap();
+    fs::set_permissions(&exe, fs::Permissions::from_mode(0o755)).unwrap();
+    // Only the executable is linked; its spec is found beside the real file.
+    std::os::unix::fs::symlink(&exe, linked.join("skogai-thing")).unwrap();
+
+    let check = |kdl: &str| {
+        fs::write(real.join("skogai-thing.usage.kdl"), kdl).unwrap();
+        let out = isolated_cmd(tmp.path(), tmp.path())
+            .env("SKOGAI_COMMANDS", &linked)
+            .env("PATH", tmp.path())
+            .args(["doctor", "--json"])
+            .output()
+            .unwrap();
+        let report: Value = serde_json::from_slice(&out.stdout).unwrap();
+        let checks = report["checks"].as_array().unwrap();
+        checks
+            .iter()
+            .find(|c| c["name"] == "command_specs")
+            .unwrap()
+            .clone()
+    };
+    assert_eq!(check("cmd thing effect=read")["status"], "ok");
+    // `\\$` is the shell's escape, not KDL's.
+    let broken = check("cmd thing help=\"\\$HOME\"");
+    assert_eq!(broken["status"], "warn");
+    let detail = broken["detail"].as_str().unwrap();
+    assert!(detail.contains("skogai-thing.usage.kdl"), "{detail}");
+    let hijack = check("cmd doctor");
+    assert!(hijack["detail"].as_str().unwrap().contains("cmd thing"));
+}
+
+/// The crate that stands in for the oldest supported usage really is that version.
+#[test]
+fn spec_floor_matches_min_usage_version() {
+    let manifest = fs::read_to_string(
+        Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/spec-floor/Cargo.toml"),
+    )
+    .unwrap();
+    let min = skogai::cli::spec::MIN_USAGE_VERSION;
+    assert!(manifest.contains(&format!("usage-lib = {{ version = \"={min}\"")));
 }
 
 #[cfg(unix)]

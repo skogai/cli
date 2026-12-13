@@ -1,12 +1,25 @@
-cmd events help="Publish Claude session summaries from a worktree's event log to the SkogAI hub, and follow them back" effect=read {
-    cmd publish help="Summarize a session into the hub (\$SKOGAI_LOG) as a start and an end row, with a reference to the detailed log" effect=write {
+cmd events help="Publish Claude session summaries from a worktree's event log to the SkogAI hub, and follow them back" effect=read subcommand_required=#true {
+    exit_code 1 "Tool error, or nothing to publish"
+    exit_code 2 "Usage error"
+    cmd publish help="Summarize a session into the hub ($SKOGAI_LOG) as a start and an end row, with a reference to the detailed log" effect=write {
         flag "--session <id>" help="Session to publish (default: the latest one in the log)"
         flag "--goal <text>" help="Summary (default: the session's first prompt, first line)"
-        flag "--outcome <outcome>" help="Outcome (default: failed if a StopFailure was logged, else done)"
+        flag "--outcome <outcome>" help="Outcome (default: failed if a StopFailure was logged, else done)" {
+            arg "<outcome>" {
+                complete run="skogai __complete outcomes" descriptions=#true
+            }
+        }
         flag "--force" help="Publish again when the hub already has this session"
         flag "--dry-run" help="Print the rows instead of writing them"
+        example "skogai events publish --dry-run" header="See what the latest session would publish"
+        example "skogai events publish --goal \"Fix the spec\" --outcome done" header="Publish with your own summary"
     }
     cmd expand help="Print the detailed rows a hub run refers to" effect=read {
-        arg "<run>" help="Run id (the session id) or a unique prefix"
+        arg "<run>" help="Run id (the session id) or a unique prefix" {
+            complete run="skogai __complete runs --module skogai-events" descriptions=#true
+        }
+        output "jsonl" default=#true media_type="application/jsonl" framing="jsonl" help="The session's rows, as the hooks logged them"
+        exit_code 2 "Usage error, no hub, or no single run matches"
+        example "skogai events expand 01KxmRv4" header="Follow a hub run back to its session"
     }
 }

@@ -31,7 +31,7 @@ Also scanned, with nothing found that belongs in the CLI: `podman`, `harness`, `
 From FEATURES.md, "Known issues" and "2.0 candidates". These fixes are needed before any new command:
 
 - [x] Require a hub marker (`.skogai/config/mise.toml`) when the hub is detected (FEATURES.md issue 1). Fixed in 0.3.2.
-- [ ] Fix the stale doctor one-line help (issue 6).
+- [x] Fix the stale doctor one-line help (issue 6). Fixed in 0.5.0.
 - [ ] Finish release housekeeping (issue 8). All that is left is the empty `v0.1.2` draft release. As of 2026-12-11, `v0.2.1`, `v0.3.0` and `v0.3.1` are published, and CI tags releases (#13 merged).
 - [ ] Pass `--json`, `-q`, `-v` and `--color` to externals as `SKOGAI_JSON=1` etc. (issue 2). Every external below depends on it.
 - [ ] Print errors as structured JSON on stderr when `--json` is set (issue 3).
@@ -143,10 +143,10 @@ Owner backlog items checked and not placed in the CLI: forgejo setup, atuin thre
 
 From FEATURES.md lines 75-82. These make new commands cheap and safe for agents:
 
-- [ ] `commands --json` shows each external's `help` and `effect` from its spec, so an agent can filter on safety. This matters once milestones 1–3 add write externals.
-- [ ] Cache or parallelise `commands --usage` (issue 7). It gets slower with every new external.
-- [ ] Generate the skill's command list and the README table from the spec (issue 9).
-- [ ] Freeze the JSON shapes of `env`, `doctor` and `commands` as a versioned contract. `env` gains fields in milestone 1.
+- [x] `commands --json` shows each external's `description` and `effect` from its spec, so an agent can filter on safety (0.5.0).
+- [x] Parallelise `commands --usage` (issue 7, 0.5.0).
+- [x] Generate the skill's command list and the README table from the spec (issue 9, 0.5.0).
+- [ ] Freeze the JSON shapes of `env`, `doctor` and `commands` as a versioned contract. Their JSON Schemas are in the spec since 0.5.0. `env` gains fields in milestone 1.
 - [ ] Implement `--color` and `-v`, or drop them (issue 4).
 
 ## Open questions for the owner

@@ -25,12 +25,18 @@ level: L2
 
 `skogai usage` ends with `mount run="skogai commands --usage"`. Completion runs that at TAB time, so extensions never enter the signed release spec. For each active extension the first source that parses as **exactly one** `cmd <name>` wins:
 
-1. sidecar `skogai-<name>.usage.kdl` (static),
-2. `#USAGE` lines in a text script (static; a NUL in the first 8 KiB means binary and skips this),
+1. sidecar `skogai-<name>.usage.kdl` (static), next to the executable or next to the file it links to,
+2. `#USAGE` lines in a text script (static; a NUL in the first 8 KiB means binary and skips this). What the script declares at its top level (examples, completers, outputs, exit codes) moves onto `cmd <name>`,
 3. `skogai-<name> --usage` with stdin closed and a 2s timeout; stdout must exit 0,
 4. bare `cmd <name>` with a pass-through `[ARGS]…`.
 
-A spec that names another command, or more than one, falls through to the next source. That rule stops an extension from injecting commands under other names.
+A spec that names another command, or more than one, falls through to the next source. That rule stops an extension from injecting commands under other names. Falling through is silent, because completion has to keep working, so `skogai doctor` reports a rejected sidecar or `#USAGE` header as `command_specs`.
+
+All extensions are asked at once, so the slowest one sets the wait. The resolved specs feed `commands --usage` (the mount), `commands --json`, `usage --all` and `skogai help <name>`.
+
+**Effect.** `commands --json` reports the worst effect in the extension's command tree, flags included, and leaves it out if any command in the tree says nothing. usage has no command-wide `effect` for a `#USAGE` script, so such an extension is always unknown; use a sidecar when agents should be able to run it without asking.
+
+**Completers.** Top-level `complete` nodes of the mounting spec don't reach a mounted command. Put `complete` inside the `arg`. `skogai __complete runs --module <m>`, `outcomes`, `modules` and `commands` are there to be used from an extension's spec; `plugins/skogai-events/cli/skogai-events.usage.kdl` does.
 
 ## Templates are fixtures
 

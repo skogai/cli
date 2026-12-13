@@ -1,0 +1,14 @@
+# Parses a usage spec from stdin with the oldest usage-lib skogai supports.
+#
+# Its own workspace, because usage-lib pins winnow exactly and two versions of it cannot
+# share a lockfile. Keep the version equal to MIN_USAGE_VERSION in src/cli/spec.rs.
+[package]
+name = "spec-floor"
+version = "0.0.0"
+edition = "2024"
+publish = false
+
+[workspace]
+
+[dependencies]
+usage-lib = { version = "=6.12.1", default-features = false }

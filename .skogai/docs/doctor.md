@@ -26,7 +26,7 @@ Each check maps to one step of the hub's fresh-machine setup (`$hub/.skogai/docs
 | `git` | `submodules` | the hub has `.gitmodules` |
 | `fnox` | `fnox_age_key` (`~/.config/fnox/age.txt`, mode 600), `fnox_secrets` (`mise exec -- fnox check` in the hub) | the hub has `fnox.toml`. `fnox_secrets` is skipped unless mise loads the hub config and the key passed |
 | `shell` | `mise_activated`, `skogai_completions` (`mise completion <shell> --tool skogai`) | the hub has the mise config |
-| `commands` | `external_commands` (`warn` when anything is shadowed) | always |
+| `commands` | `external_commands` (`warn` when anything is shadowed), `command_specs` (`warn` when a sidecar or `#USAGE` header is there but cannot be used; reads files, runs nothing) | always |
 
 Facts that are not obvious from the code:
 
@@ -37,4 +37,4 @@ Facts that are not obvious from the code:
 
 ## Adding a check
 
-Put the group in its own `src/cli/doctor/<group>.rs` with a `checks(…) -> Vec<CheckItem>` that returns nothing when its precondition is absent, and pure `evaluate_*` functions over captured stdout for the unit tests. Wire it into `build_report` in [`src/cli/doctor.rs`](../../src/cli/doctor.rs), and update the doctor line in `README.md` and `skills/skogai/SKILL.md`.
+Put the group in its own `src/cli/doctor/<group>.rs` with a `checks(…) -> Vec<CheckItem>` that returns nothing when its precondition is absent, and pure `evaluate_*` functions over captured stdout for the unit tests. Wire it into `build_report` in [`src/cli/doctor.rs`](../../src/cli/doctor.rs), and update the long help of `Doctor` in `src/cli/mod.rs`, then `mise run docs`.

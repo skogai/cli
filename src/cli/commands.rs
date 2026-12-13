@@ -1,12 +1,14 @@
 use std::io::Write;
 
 use clap::Args;
+use schemars::JsonSchema;
 use serde::Serialize;
 
+use crate::cli::build_usage_spec;
 use crate::context::SkogaiContext;
 use crate::error::{ExitStatus, SkogaiError};
-use crate::ext::{self, BUILTIN_COMMANDS};
-use crate::extspec;
+use crate::ext;
+use crate::extspec::{self, SpecSource, worst_effect};
 use crate::output::Output;
 
 #[derive(Debug, Args)]
@@ -16,7 +18,7 @@ pub struct CommandsArgs {
     pub usage: bool,
 }
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, JsonSchema)]
 #[serde(rename_all = "lowercase")]
 pub enum CommandKind {
     Builtin,
@@ -33,12 +35,18 @@ impl CommandKind {
     }
 }
 
-#[derive(Debug, Serialize)]
+#[derive(Debug, Serialize, JsonSchema)]
 pub struct CommandEntry {
     pub name: String,
     pub kind: CommandKind,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub description: Option<String>,
+    /// The worst the command can do: `read`, `write` or `destructive`. Absent means unknown.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub effect: Option<&'static str>,
+    /// Where an external command's description and effect come from.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub spec: Option<SpecSource>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub path: Option<String>,
     pub shadowed: bool,
@@ -46,30 +54,45 @@ pub struct CommandEntry {
     pub shadowed_by: Option<String>,
 }
 
-#[derive(Debug, Serialize)]
+#[derive(Debug, Serialize, JsonSchema)]
 pub struct CommandsReport {
     pub commands: Vec<CommandEntry>,
 }
 
 #[must_use]
 pub fn build_report(ctx: &SkogaiContext, path_env: Option<&std::ffi::OsStr>) -> CommandsReport {
-    let mut commands: Vec<CommandEntry> = BUILTIN_COMMANDS
-        .iter()
-        .map(|(name, desc)| CommandEntry {
-            name: (*name).to_string(),
+    let mut commands: Vec<CommandEntry> = build_usage_spec()
+        .cmd
+        .subcommands
+        .into_values()
+        .filter(|cmd| !cmd.hide)
+        .map(|cmd| CommandEntry {
+            effect: worst_effect(&cmd).map(|e| e.as_str()),
+            name: cmd.name,
             kind: CommandKind::Builtin,
-            description: Some((*desc).to_string()),
+            description: cmd.help,
+            spec: None,
             path: None,
             shadowed: false,
             shadowed_by: None,
         })
         .collect();
 
-    for found in ext::discover_externals(ctx, path_env) {
+    let externals = ext::discover_externals(ctx, path_env);
+    let mut specs = extspec::resolve_active(&externals).into_iter();
+    for found in externals {
+        // Specs come back for the active commands only, in the same order.
+        let spec = if found.shadowed { None } else { specs.next() };
+        let cmd = spec.as_ref().and_then(extspec::ExternalSpec::command);
         commands.push(CommandEntry {
             name: found.name,
             kind: CommandKind::External,
-            description: None,
+            effect: cmd
+                .as_ref()
+                .and_then(worst_effect)
+                .map(|effect| effect.as_str()),
+            description: cmd.and_then(|cmd| cmd.help),
+            spec: spec.map(|spec| spec.source),
             path: Some(found.path.display().to_string()),
             shadowed: found.shadowed,
             shadowed_by: found.shadowed_by,
@@ -85,11 +108,7 @@ fn print_external_usage(
     path_env: Option<&std::ffi::OsStr>,
 ) -> Result<(), SkogaiError> {
     let mut stdout = std::io::stdout().lock();
-    for found in ext::discover_externals(ctx, path_env)
-        .iter()
-        .filter(|f| !f.shadowed)
-    {
-        let spec = extspec::resolve(found);
+    for spec in extspec::resolve_active(&ext::discover_externals(ctx, path_env)) {
         stdout
             .write_all(spec.kdl.as_bytes())
             .map_err(|e| SkogaiError::Io {
@@ -127,6 +146,7 @@ pub fn run(
 
     for cmd in &report.commands {
         let info = match (&cmd.description, &cmd.path, cmd.shadowed, &cmd.shadowed_by) {
+            (Some(desc), Some(path), false, _) => format!("{desc}  [{path}]"),
             (Some(desc), _, _, _) => desc.clone(),
             (_, Some(path), true, Some(by)) => format!("{path} (shadowed by {by})"),
             (_, Some(path), true, None) => format!("{path} (shadowed)"),
@@ -135,9 +155,10 @@ pub fn run(
         };
         writeln!(
             stdout,
-            "{:<width$}  {:<8}  {}",
+            "{:<width$}  {:<8}  {:<11}  {}",
             cmd.name,
             cmd.kind.as_str(),
+            cmd.effect.unwrap_or("-"),
             info,
             width = name_width,
         )

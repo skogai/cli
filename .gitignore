@@ -3,3 +3,4 @@
 /vendor
 /.skogai/logs/
 /tmp
+/tests/spec-floor/target

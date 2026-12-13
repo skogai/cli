@@ -11,6 +11,6 @@ paths:
 - Commands that may print secrets (`fnox check`) go through `run_silent`; never `run_capture`.
 - A group returns an empty Vec when its precondition (hub dir, `.gitmodules`, `fnox.toml`, hub mise config) is absent.
 - mise isn't installable in the cloud container: test with the fake `mise` scripts in `tests/cli.rs` and pure `evaluate_*` unit tests.
-- Update the doctor line in `README.md` and `skills/skogai/SKILL.md` when adding a check.
+- Update the long help of `Doctor` in `src/cli/mod.rs` when adding a check, then `mise run docs`.
 
 Catalogue and gating: `.skogai/docs/doctor.md`.

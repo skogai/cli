@@ -73,3 +73,10 @@ Answer to ROADMAP open question 3: "rebuild everything into rust with mise+usage
 ## 2026-12-12 Claude Code plugins ship from this repo
 
 Owner: "move out to skogai/cli and since the cli and mise already install skills etc we can add plugins as well". The skogai-events plugin moved here from `skogai/skogai-events` as `plugins/skogai-events/` (`git subtree`, history kept), and the repo is now a Claude Code marketplace (`.claude-plugin/marketplace.json`). Next, so a plugin follows the installed CLI version the way `mise skills sync` makes skills follow it: a `skogai plugin path <name>` built-in and a marketplace entry with a `command` source, which Claude Code re-runs once per session. Packslip has no plugin resource kind and mise links only skills, so the binary has to know where its plugins are. The plugin's bash is a prototype under "Prototypes are rebuilt in Rust".
+
+## 2026-12-13 The spec carries the whole contract
+
+- Outputs (with JSON Schemas derived from the Rust report types), exit codes, examples and completers are declared in `src/cli/spec.rs`. The reference, the README and skill tables and the man page are rendered from it. This replaces `BUILTIN_COMMANDS`, a second copy of the descriptions.
+- The released spec uses only what usage 6.12.1 parses, the usage-lib in the hub's minimum mise. Newer nodes (`env`, 7.5) go only into documents skogai renders itself.
+- Not used, on purpose: `unknown_env` (extensions own `SKOGAI_*` variables too, and it would refuse them), `config` (skogai has no config file yet; this is where `skogai config` should start), `external_subcommand` next to the mount (it would accept any word; the mount knows the real commands), `usage generate sdk` (nothing calls skogai from TypeScript or Python; the outputs are declared, so it works the day something does).
+- clap keeps parsing and rendering built-in `--help`. Extensions have no clap definition, so `skogai help <extension>` is rendered by usage-lib.

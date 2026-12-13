@@ -2,4 +2,8 @@ cmd demo help="Show what an external command receives from skogai (live example 
     flag "--json" help="Print the result as JSON"
     flag "--exit <code>" help="Exit with this code to show pass-through"
     arg "[ARGS]..." help="Extra arguments, echoed back" var=#true
+    output "text" default=#true help="The arguments, then one line per injected variable"
+    output "json" media_type="application/json" framing="json" select="--json" help="The same as one object"
+    example "skogai demo a b c" header="Arguments pass straight through"
+    example "skogai demo --exit 3" header="So does the exit code"
 }

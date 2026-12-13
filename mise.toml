@@ -27,13 +27,28 @@ run = [
 description = "Test scripts/install.sh offline against a fake release"
 run = "sh scripts/test-install.sh"
 
+[tasks."test:spec-floor"]
+description = "Parse the spec with the oldest usage-lib skogai supports (the one in the hub's minimum mise)"
+run = "cargo run --quiet -- usage | cargo run --quiet --locked --manifest-path tests/spec-floor/Cargo.toml"
+
 [tasks.check]
 description = "Run lint and test suite"
-depends = ["lint", "test", "test:install"]
+depends = ["lint", "test", "test:install", "test:spec-floor"]
+
+[tasks.docs]
+description = "Regenerate the reference and the command tables in README and the skill from the usage spec"
+run = "cargo test --quiet --test docs"
+env = { UPDATE_DOCS = "1" }
 
 [tasks.usage]
 description = "Print the generated usage KDL spec"
-run = "cargo run --quiet -- usage"
+usage = 'flag "--all" help="Include every active external command"'
+run = 'cargo run --quiet -- usage $([ "${usage_all:-false}" = true ] && echo --all)'
+
+[tasks."usage:diff"]
+description = "Compare the CLI with a released one; fails on a breaking change the version does not announce"
+usage = 'arg "[tag]" help="vX.Y.Z (default: latest release)"'
+run = 'scripts/spec-diff.sh ${usage_tag:-}'
 
 [tasks.manpage]
 description = "Print the generated troff man page"
@@ -113,3 +128,4 @@ fi
 [tools]
 mbx = "latest"
 taplo = "0.10.0"
+usage = "latest"

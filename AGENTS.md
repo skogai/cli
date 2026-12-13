@@ -29,9 +29,10 @@
 
 ## Adding Subcommands
 
-- Add subcommands under `src/cli/`, wire `Command`/`dispatch`/`build_usage_spec()` in `src/cli/mod.rs`, and register names in `BUILTIN_COMMANDS` / `RESERVED_COMMANDS` in `src/ext.rs` (keep `src/main.rs` thin).
-- Declare config flags with `#[arg(env = "SKOGAI_...")]` so `usage-lib` exposes them automatically.
-- Annotate read/write/destructive semantics in `build_usage_spec()` (`effect`), since `clap` cannot express them directly.
+- Add subcommands under `src/cli/`, wire `Command`/`dispatch` in `src/cli/mod.rs`, annotate them in `src/cli/spec.rs`, and add the name to `RESERVED_COMMANDS` in `src/ext.rs` (keep `src/main.rs` thin). Then `mise run docs`.
+- Declare config flags with `#[arg(env = "SKOGAI_...")]`; `bind_env` in `src/cli/spec.rs` copies them to the spec, because the clap bridge drops them.
+- `src/cli/spec.rs` holds what `clap` cannot express: `effect`, outputs and their schemas, exit codes, examples, completers. Tests fail on a command without an effect or output.
+- Use only nodes that usage `MIN_USAGE_VERSION` can parse in the released spec: mise answers completion with its built-in usage-lib, and one unknown node breaks all of it. Newer nodes go in `build_docs_spec()`.
 - External `skogai-<name>` commands never enter `build_usage_spec()`: they reach completion through its root `mount run="skogai commands --usage"` (`src/extspec.rs`). Templates live in `examples/commands/` and double as test fixtures.
 - Run `mise run check` (`cargo fmt --all -- --check`, `cargo clippy --all-targets -- -D warnings`, `cargo test`) before committing.
 
@@ -52,6 +53,7 @@ Read the doc for the area you touch; each is one hop from here. Claude Code also
 - [.skogai/docs/extensions.md](.skogai/docs/extensions.md) — `skogai-<name>` discovery, exec, spec sources
 - [.skogai/docs/doctor.md](.skogai/docs/doctor.md) — check catalogue, gating, rules for new checks
 - [.skogai/docs/run-log.md](.skogai/docs/run-log.md) — `run.jsonl` contract read by `skogai log`
+- [.skogai/docs/reference.md](.skogai/docs/reference.md) — generated: every built-in with flags, JSON Schemas and exit codes
 - [.skogai/docs/release.md](.skogai/docs/release.md) — cutting a release, packslip, what cloud sessions can't do
 
 Work items live as issues on `skogai/skogai` (milestones: Agent mail → Hub as one command → Orchestration), not in this repo.

@@ -5,11 +5,13 @@ use std::path::{Path, PathBuf};
 use std::process::{Command, Stdio};
 
 use clap::Args;
+use schemars::JsonSchema;
 use serde::Serialize;
 
 use crate::context::{SkogaiContext, ValueSource};
 use crate::error::{ExitStatus, SkogaiError};
 use crate::ext::{self, DiscoveredExternal};
+use crate::extspec;
 use crate::output::Output;
 
 mod fnox;
@@ -26,7 +28,7 @@ pub struct DoctorArgs {
     pub strict: bool,
 }
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, JsonSchema)]
 #[serde(rename_all = "lowercase")]
 pub enum CheckStatus {
     Ok,
@@ -45,7 +47,7 @@ impl CheckStatus {
     }
 }
 
-#[derive(Debug, Serialize)]
+#[derive(Debug, Serialize, JsonSchema)]
 pub struct CheckItem {
     pub name: String,
     pub category: &'static str,
@@ -54,7 +56,7 @@ pub struct CheckItem {
     pub detail: String,
 }
 
-#[derive(Debug, Serialize)]
+#[derive(Debug, Serialize, JsonSchema)]
 pub struct DoctorReport {
     pub verdict: CheckStatus,
     pub strict: bool,
@@ -150,6 +152,8 @@ pub fn build_report(
         detail: format!("{active_count} active, {shadowed_count} shadowed"),
     });
 
+    checks.push(check_command_specs(&external_commands));
+
     let verdict = if checks.iter().any(|c| c.status == CheckStatus::Fail) {
         CheckStatus::Fail
     } else if checks.iter().any(|c| c.status == CheckStatus::Warn) {
@@ -163,6 +167,30 @@ pub fn build_report(
         strict,
         checks,
         external_commands,
+    }
+}
+
+/// A spec that does not parse costs an extension its completion, help and effect, and
+/// nothing else says so.
+fn check_command_specs(externals: &[DiscoveredExternal]) -> CheckItem {
+    let broken: Vec<String> = externals
+        .iter()
+        .filter(|ext| !ext.shadowed)
+        .filter_map(extspec::broken_spec)
+        .map(|reason| reason.lines().collect::<Vec<_>>().join(" "))
+        .collect();
+    let (status, detail) = if broken.is_empty() {
+        (CheckStatus::Ok, "no broken usage specs".to_string())
+    } else {
+        let detail = format!("ignored, fix and `usage lint`: {}", broken.join("; "));
+        (CheckStatus::Warn, detail)
+    };
+    CheckItem {
+        name: "command_specs".to_string(),
+        category: "commands",
+        required: false,
+        status,
+        detail,
     }
 }
 

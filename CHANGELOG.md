@@ -6,6 +6,32 @@ Entries before 0.2.0 were reconstructed from git history.
 
 ## [Unreleased]
 
+## [0.5.0] - 2026-12-13
+
+### Added
+
+- `skogai help [COMMAND]...` explains extensions too. Their page is rendered from their usage spec, so it works even when the command has no `--help`.
+- `skogai usage --all` writes every active extension into the spec instead of the `mount`, for consumers that don't run mounts. `usage mcp --spec "$(skogai usage --all)"` serves the whole CLI to an agent.
+- `skogai commands --json` reports each command's `effect` (the worst it or a subcommand can do; left out when unknown), and an extension's `description` and `spec` source. The text listing shows the effect as well.
+- TAB completes real values: run IDs, outcomes and modules from the run log (it follows `--log`), and command names for `skogai help`.
+- The usage spec declares outputs with JSON Schemas (derived from the Rust report types), examples, per-command exit codes, the source link and `min_usage_version`. The man page also has the environment variables skogai reads.
+- `skogai doctor` has a `command_specs` check that names an extension whose usage spec is broken. Until now such a spec was ignored without a word.
+- `.skogai/docs/reference.md` and the command tables in the README and the skill are generated from the spec (`mise run docs`); a stale one fails the tests.
+- CI compares the CLI with the latest release (`mise run usage:diff`), and parses the spec with the oldest usage-lib it has to support (`mise run test:spec-floor`).
+
+### Changed
+
+- `skogai commands --usage` asks extensions for their specs in parallel, so slow ones cost 2s together instead of 2s each at every TAB.
+- An extension's sidecar spec is also found beside the file a symlinked executable points to.
+- Building needs Rust 1.91, which usage-lib already required.
+
+### Fixed
+
+- `skogai events` had no completion, help or effect: its spec used `\$`, which KDL rejects (skogai-events 0.14.2).
+- A `#USAGE` script's examples, completers, outputs, exit codes and long help were dropped when its spec was mounted.
+- The spec said `log runs --status` takes several values at once. It takes one and repeats.
+- The one-line help of `doctor` names everything it checks.
+
 ## [0.4.1] - 2026-12-12
 
 ### Fixed
@@ -97,7 +123,8 @@ The `skogai` binary, usage spec, man page and skill are unchanged from 0.1.3. Th
 
 - First release: the `skogai` CLI scaffold with its usage spec, and the signed packslip release workflow.
 
-[Unreleased]: https://github.com/skogai/cli/compare/v0.4.1...HEAD
+[Unreleased]: https://github.com/skogai/cli/compare/v0.5.0...HEAD
+[0.5.0]: https://github.com/skogai/cli/compare/v0.4.1...v0.5.0
 [0.4.1]: https://github.com/skogai/cli/compare/v0.4.0...v0.4.1
 [0.4.0]: https://github.com/skogai/cli/compare/v0.3.2...v0.4.0
 [0.3.2]: https://github.com/skogai/cli/compare/v0.3.1...v0.3.2

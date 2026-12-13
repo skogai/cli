@@ -1,3 +1,10 @@
+// The fullest template: copy what applies. `effect` is what tells an agent it may run this
+// without asking. Check with `skogai doctor` (command_specs) and `skogai help greet`.
 cmd greet help="Greet someone (template: sidecar .usage.kdl)" effect=read {
-    arg "<name>" help="Who to greet"
+    arg "<name>" help="Who to greet" {
+        complete run="printf 'agent:An agent\\nskogix:The owner\\n'" descriptions=#true
+    }
+    output "text" default=#true help="One line with the greeting"
+    exit_code 1 "No name given"
+    example "skogai greet agent" header="Greet an agent"
 }

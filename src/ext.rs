@@ -4,42 +4,25 @@ use std::fs;
 use std::path::{Path, PathBuf};
 use std::process::{Command, Stdio};
 
+use schemars::JsonSchema;
 use serde::Serialize;
 
 use crate::context::SkogaiContext;
 use crate::error::{ExitStatus, SkogaiError};
-
-/// Visible built-in subcommands and their one-line descriptions.
-pub const BUILTIN_COMMANDS: &[(&str, &str)] = &[
-    ("usage", "Print the usage spec (KDL) for this CLI"),
-    (
-        "env",
-        "Print resolved SkogAI paths and non-secret settings with source attribution",
-    ),
-    (
-        "doctor",
-        "Check SkogAI paths, toolchain binaries, and discovered external commands",
-    ),
-    (
-        "commands",
-        "List built-in and discovered external skogai-* commands",
-    ),
-    ("log", "Read the append-only JSONL run event log"),
-];
 
 /// Names reserved by the CLI that external `skogai-*` commands may never shadow.
 pub const RESERVED_COMMANDS: &[&str] = &[
     "usage", "manpage", "env", "doctor", "commands", "log", "help",
 ];
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, JsonSchema)]
 #[serde(rename_all = "snake_case")]
 pub enum ExternalSource {
     CommandsDir,
     Path,
 }
 
-#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, JsonSchema)]
 pub struct DiscoveredExternal {
     pub name: String,
     pub path: PathBuf,

@@ -2,7 +2,7 @@
 
 What `skogai` does today, what has to keep working, and what is missing. This is the input for the 2.0 roadmap. Work items themselves live as issues on [`skogai/skogai`](https://github.com/skogai/skogai/milestones), in the order set by its `DECISIONS.md`.
 
-State as of 2026-12-11: `master` at `9d6ef89`, crate version `0.3.1`, which is also the newest published release and the hub's gitlink.
+State as of 2026-12-13, crate version `0.5.0`.
 
 ## What skogai is
 
@@ -15,13 +15,16 @@ One binary that humans and agents use the same way. mise installs it from signed
 | Contract | Global `--json` (`SKOGAI_JSON`), `-q`, `-v`, `--color` | `--json` works on built-ins. `--color` and `-v` are parsed but change nothing yet | `src/output.rs` |
 | Contract | Stdout carries data only, diagnostics go to stderr | Holds for every built-in | all commands |
 | Contract | Exit codes 0/1/2/3/4, external codes passed through unchanged | Done; codes are listed in the usage spec | `src/error.rs` |
-| Spec | `skogai usage`: KDL spec with `effect`, env bindings, exit codes, and a `mount` for externals | Done | `src/cli/mod.rs` `build_usage_spec()` |
+| Spec | `skogai usage [--all]`: KDL spec with `effect`, env bindings, outputs with JSON Schemas, exit codes, examples, completers, and a `mount` for externals (`--all` writes them out, for `usage mcp`) | Done | `src/cli/spec.rs` |
+| Spec | `skogai help [COMMAND]...` for built-ins and extensions | Done | `src/cli/help.rs` |
+| Spec | Reference, README table and skill table generated from the spec | Done; a stale file fails `cargo test` | `tests/docs.rs` |
+| Spec | Compatibility: `usage diff` against the latest release, and the spec parses with the oldest supported usage | Done, in CI | `scripts/spec-diff.sh`, `tests/spec-floor/` |
 | Spec | `skogai manpage` (hidden): troff page rendered from the same spec | Done; shipped as the `skogai.1` release asset | `src/cli/manpage.rs` |
-| Spec | Completions | Built by mise from the signed spec (`mise completion zsh --tool skogai`), so skogai itself writes no completion code | release resources |
+| Spec | Completions | Built by mise from the signed spec (`mise completion zsh --tool skogai`), so skogai itself writes no completion script. Values (run IDs, outcomes, modules, commands) come from `skogai __complete` | release resources, `src/cli/complete.rs` |
 | Context | `skogai env`: resolved `SKOGAI*` paths with source (`env`/`default`) and whether each exists | Done. Agent identity (`SKOGAI_AGENT`, repo) is not shown yet (hub #1) | `src/context.rs`, `src/cli/env.rs` |
 | Extensions | Discovery of `skogai-<name>` in `$SKOGAI_COMMANDS`, local/config/system `commands/`, then `PATH`. Nearest wins and built-ins always win | Done | `src/ext.rs` |
 | Extensions | `skogai <name> …` runs the extension with stdio inherited, injects unset `SKOGAI*` dirs, passes its exit code through | Done. Global flags are not passed on (see gaps) | `src/ext.rs` |
-| Extensions | `skogai commands [--json]`: built-ins plus externals, with shadowing shown | Done. Externals have no description in the listing | `src/cli/commands.rs` |
+| Extensions | `skogai commands [--json]`: built-ins plus externals, with description, effect and shadowing | Done | `src/cli/commands.rs` |
 | Extensions | `skogai commands --usage`: each extension's spec from a sidecar `.usage.kdl`, a `#USAGE` header, `--usage` (2s timeout), or a bare pass-through | Done; `examples/commands/` has one template per source | `src/extspec.rs` |
 | Extensions | Live demo extension `skogai demo` inside this repo | Done | `.skogai/commands/` |
 | Doctor | `skogai doctor [--strict] [--json]`: one verdict over path, tool, mise, git, fnox, shell and commands checks; `--strict` exits 3 on a fail | Done, covers every step of the hub's fresh-machine setup (Hub bootstrap milestone, closed) | `src/cli/doctor.rs`, `src/cli/doctor/` |
@@ -29,14 +32,14 @@ One binary that humans and agents use the same way. mise installs it from signed
 | Release | Tag `vX.Y.Z` builds 4 targets, uploads usage spec and man page, signs a packslip manifest through Sigstore, then publishes | Done | `.github/workflows/release.yml` |
 | Release | `mise run bump [patch\|minor\|major\|X.Y.Z] [--no-push]` | Done; pushes commit and tag by default. Since #13, `tag-release.yml` tags a merged version bump, so cloud sessions only need to merge | `mise.toml` |
 | Release | `scripts/install.sh [--claude]`: install or update from a release without mise, sha256 checked against the packslip manifest; `--claude` adds the skill for Claude Code cloud containers | Done; no Sigstore signature check (mise does that) | `scripts/install.sh` |
-| Release | Agent skill `skills/skogai` shipped as a packslip resource | Done; must be kept in step with the commands by hand | `skills/skogai/SKILL.md` |
+| Release | Agent skill `skills/skogai` shipped as a packslip resource | Done; its command table is generated | `skills/skogai/SKILL.md` |
 | Infra | `fs::atomic_write` (temp file + rename, keeps the file mode, skips identical content) | Built and tested, used by nothing yet. It is groundwork for write commands | `src/fs.rs` |
 
 ## What has to keep working
 
 These are load-bearing. A 2.0 can add to them but should not break them without a decision in `DECISIONS.md`.
 
-1. **One definition is the source of truth.** The clap definition in `src/cli/` drives `--help` directly and seeds `build_usage_spec()`, which drives the man page, completions and agent discovery. Nothing is written by hand. Metadata added only in `build_usage_spec()` (`effect`, exit codes) does not show up in `--help`.
+1. **One definition is the source of truth.** The clap definition in `src/cli/` drives `--help` directly and seeds `build_usage_spec()`, which drives the man page, completions and agent discovery. Nothing is written by hand. Metadata added only in `src/cli/spec.rs` (`effect`, exit codes, examples) does not show up in `--help`.
 2. **Signed release identity.** `release.yml` keeps its name, and builds stay pure Rust, so `cross` needs no custom images and installed hubs keep upgrading.
 3. **The stream and exit contract.** Agents parse stdout and branch on exit codes. "Rejection is a value": a check verdict exits 0 unless `--strict`.
 4. **Externals stay out of the signed spec.** They reach completion only through the `mount`, so adding an extension never needs a release.
@@ -51,16 +54,16 @@ Each of these was checked against `master` on 2026-12-06.
 3. **Errors are text only.** With `--json`, an error is still `error: …` on stderr with no JSON form. That is fine for humans, but an agent has only the exit code.
 4. **`--color` and `-v` are no-ops.** No built-in prints color, and nothing calls `verbose_diag`.
 5. **`log` ignores `--json`.** It always prints JSONL, and its read errors exit `2` where the contract says IO is `4`. The run-log contract may intend this; it needs a decision.
-6. **Doctor's one-line help is stale.** "Check SkogAI paths, toolchain binaries, and discovered external commands" leaves out mise, git, fnox and shell. The same text is in `BUILTIN_COMMANDS`.
-7. **Completion can be slow with many bare extensions.** `commands --usage` runs `--usage` on each extension that has no sidecar or `#USAGE` header, one after another, with up to 2s each, at every TAB.
+6. **Fixed in 0.5.0: doctor's one-line help was stale.** There is one copy now.
+7. **Fixed in 0.5.0: completion was slow with many bare extensions.** They are asked in parallel, so the worst case is one 2s timeout per TAB. There is no cache.
 8. **Release housekeeping.** A leftover empty draft release named `v0.1.2` sits next to the real one.
-9. **The skill and README are hand-kept copies** of the command list, so they drift whenever a command changes.
+9. **Fixed in 0.5.0: the skill and README were hand-kept copies** of the command list. Both tables are generated.
 
 ## 2.0 candidates
 
 This is a proposal for discussion, grouped by the hub milestones, in roadmap order. The commands other repos plan for `skogai` are collected in [ROADMAP.md](ROADMAP.md).
 
-**Before 2.0, small fixes:** issue 6 (help text), and deleting the `v0.1.2` draft.
+**Before 2.0, small fixes:** deleting the `v0.1.2` draft.
 
 **Agent mail (next milestone, 6 open issues):**
 - Identity in `skogai env` and a doctor warning when `SKOGAI_AGENT` is unset (hub #1).
@@ -77,7 +80,4 @@ This is a proposal for discussion, grouped by the hub milestones, in roadmap ord
 - Pass global flags to externals as env (issue 2).
 - Structured JSON errors on stderr when `--json` is set (issue 3).
 - Either implement `--color`/`-v` or drop them (issue 4).
-- Show each external's `help` and `effect` from its spec in `commands --json`, so agents can filter on safety.
-- Cache or parallelise `commands --usage` (issue 7).
-- Generate the skill's command list and the README table from the spec (issue 9).
-- Freeze and document the JSON shapes of `env`, `doctor` and `commands` as a versioned contract.
+- Version the JSON shapes of `env`, `doctor` and `commands`. Their schemas are in the spec since 0.5.0, but `usage diff` doesn't compare schemas yet.

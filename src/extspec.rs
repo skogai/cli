@@ -15,7 +15,9 @@ use std::path::{Path, PathBuf};
 use std::process::{Command, Stdio};
 use std::time::{Duration, Instant};
 
+use schemars::JsonSchema;
 use serde::Serialize;
+use usage::spec::effect::SpecCommandEffect;
 
 use crate::ext::DiscoveredExternal;
 
@@ -26,7 +28,7 @@ pub const MOUNT_SYNOPSIS: &str = "[COMMAND] [ARGS]…";
 /// How long a self-describing extension gets to print its spec.
 pub const EXEC_TIMEOUT: Duration = Duration::from_secs(2);
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, JsonSchema)]
 #[serde(rename_all = "snake_case")]
 pub enum SpecSource {
     Sidecar,
@@ -35,12 +37,25 @@ pub enum SpecSource {
     Bare,
 }
 
+/// What one external command says about itself.
 #[derive(Debug, Clone)]
 pub struct ExternalSpec {
     pub name: String,
     pub source: SpecSource,
     /// KDL holding a single `cmd <name> { … }` node.
     pub kdl: String,
+}
+
+impl ExternalSpec {
+    /// The parsed `cmd <name>` node.
+    #[must_use]
+    pub fn command(&self) -> Option<usage::SpecCommand> {
+        parse(&self.kdl)
+            .ok()?
+            .cmd
+            .subcommands
+            .shift_remove(&self.name)
+    }
 }
 
 /// Path of the sidecar spec for an external executable: `<exe>.usage.kdl`.
@@ -51,22 +66,74 @@ pub fn sidecar_path(exe: &Path) -> PathBuf {
     PathBuf::from(s)
 }
 
+/// The sidecar of `exe`: next to it, else next to the file it links to, so linking an
+/// extension into a `PATH` directory takes its spec along.
+fn find_sidecar(exe: &Path) -> Option<PathBuf> {
+    let linked = || sidecar_path(&std::fs::canonicalize(exe).unwrap_or_default());
+    [sidecar_path(exe), linked()]
+        .into_iter()
+        .find(|path| path.is_file())
+}
+
 /// Resolve the usage spec of one external command.
 #[must_use]
 pub fn resolve(ext: &DiscoveredExternal) -> ExternalSpec {
-    let sidecar = std::fs::read_to_string(sidecar_path(&ext.path))
-        .ok()
-        .filter(|kdl| declares_only(kdl, &ext.name));
-    if let Some(kdl) = sidecar {
+    if let Some(Ok(kdl)) = sidecar_usage(&ext.path, &ext.name) {
         return spec(&ext.name, SpecSource::Sidecar, kdl);
     }
-    if let Some(kdl) = script_usage(&ext.path, &ext.name) {
+    if let Some(Ok(kdl)) = script_usage(&ext.path, &ext.name) {
         return spec(&ext.name, SpecSource::Script, kdl);
     }
     if let Some(kdl) = exec_usage(&ext.path).filter(|kdl| declares_only(kdl, &ext.name)) {
         return spec(&ext.name, SpecSource::Exec, kdl);
     }
     spec(&ext.name, SpecSource::Bare, bare_kdl(&ext.name))
+}
+
+/// Why a spec this command ships is not used, if one is broken. [`resolve`] has to fall
+/// through quietly, because it answers completion; `skogai doctor` asks here. Runs nothing.
+#[must_use]
+pub fn broken_spec(ext: &DiscoveredExternal) -> Option<String> {
+    [
+        sidecar_usage(&ext.path, &ext.name),
+        script_usage(&ext.path, &ext.name),
+    ]
+    .into_iter()
+    .flatten()
+    .find_map(Result::err)
+}
+
+/// Resolve every active external at once, in discovery order.
+///
+/// An extension may take up to [`EXEC_TIMEOUT`] to answer `--usage` and this runs at every
+/// TAB, so they are asked in parallel: the slowest one sets the wait, not the sum.
+#[must_use]
+pub fn resolve_active(externals: &[DiscoveredExternal]) -> Vec<ExternalSpec> {
+    std::thread::scope(|scope| {
+        let workers: Vec<_> = externals
+            .iter()
+            .filter(|e| !e.shadowed)
+            .map(|e| scope.spawn(move || resolve(e)))
+            .collect();
+        workers
+            .into_iter()
+            .filter_map(|worker| worker.join().ok())
+            .collect()
+    })
+}
+
+/// The worst any invocation of `cmd` or its subcommands can do, or `None` when one of them
+/// says nothing: an unknown effect is not a safe one.
+#[must_use]
+pub fn worst_effect(cmd: &usage::SpecCommand) -> Option<SpecCommandEffect> {
+    let mut worst = cmd.max_effect();
+    let mut known = cmd.effect.is_some();
+    for sub in cmd.subcommands.values() {
+        let effect = worst_effect(sub);
+        known &= effect.is_some();
+        worst = worst.max(effect);
+    }
+    worst.filter(|w| known || *w == SpecCommandEffect::Destructive)
 }
 
 fn spec(name: &str, source: SpecSource, kdl: String) -> ExternalSpec {
@@ -82,10 +149,24 @@ fn spec(name: &str, source: SpecSource, kdl: String) -> ExternalSpec {
 /// Whether `kdl` parses as a usage spec declaring exactly one command, `name`.
 #[must_use]
 pub fn declares_only(kdl: &str, name: &str) -> bool {
-    let Ok(parsed) = format!("bin skogai\n{kdl}").parse::<usage::Spec>() else {
-        return false;
-    };
-    parsed.cmd.subcommands.len() == 1 && parsed.cmd.subcommands.contains_key(name)
+    check(kdl, name).is_ok()
+}
+
+fn check(kdl: &str, name: &str) -> Result<(), String> {
+    let spec = parse(kdl)?;
+    let found: Vec<&str> = spec.cmd.subcommands.keys().map(String::as_str).collect();
+    if found == [name] {
+        Ok(())
+    } else {
+        let found = found.join(", ");
+        Err(format!("must declare only `cmd {name}`, found [{found}]"))
+    }
+}
+
+fn parse(kdl: &str) -> Result<usage::Spec, String> {
+    format!("bin skogai\n{kdl}")
+        .parse()
+        .map_err(|e: usage::error::UsageErr| e.to_string())
 }
 
 /// Pass-through spec for an external that does not describe itself.
@@ -96,10 +177,20 @@ pub fn bare_kdl(name: &str) -> String {
     )
 }
 
+/// Read the sidecar; `None` when there is none, `Err` when it cannot be used.
+fn sidecar_usage(exe: &Path, name: &str) -> Option<Result<String, String>> {
+    let path = find_sidecar(exe)?;
+    let kdl = std::fs::read_to_string(&path).map_err(|e| e.to_string());
+    Some(
+        kdl.and_then(|kdl| check(&kdl, name).map(|()| kdl))
+            .map_err(|e| format!("{}: {e}", path.display())),
+    )
+}
+
 /// Read `#USAGE` comments from a script and re-root its spec as `cmd <name>`.
 ///
 /// Only text files are read (a NUL byte in the first 8 KiB means binary); nothing is executed.
-fn script_usage(exe: &Path, name: &str) -> Option<String> {
+fn script_usage(exe: &Path, name: &str) -> Option<Result<String, String>> {
     let text = std::fs::read(exe).ok()?;
     if text.iter().take(8192).any(|b| *b == 0) {
         return None;
@@ -108,16 +199,31 @@ fn script_usage(exe: &Path, name: &str) -> Option<String> {
     if !text.lines().any(|l| l.trim_start().starts_with("#USAGE")) {
         return None;
     }
-    let parsed = usage::Spec::parse_script_str(&text).ok()?;
+    let broken = |e: String| format!("{}: #USAGE comments: {e}", exe.display());
+    let parsed = match usage::Spec::parse_script_str(&text) {
+        Ok(parsed) => parsed,
+        Err(e) => return Some(Err(broken(e.to_string()))),
+    };
     let mut cmd = parsed.cmd;
     cmd.name = name.to_string();
-    if cmd.help.is_none() {
-        cmd.help = parsed.about;
-    }
+    // These belong to the whole script, so the spec keeps them beside its root command. Under
+    // `cmd <name>` they have to move onto it, or a mount never sees them.
+    cmd.help = cmd.help.or(parsed.about);
+    cmd.help_long = cmd.help_long.or(parsed.about_long);
+    cmd.help_md = cmd.help_md.or(parsed.about_md);
+    cmd.before_help = cmd.before_help.or(parsed.before_help);
+    cmd.after_help = cmd.after_help.or(parsed.after_help);
+    cmd.before_help_long = cmd.before_help_long.or(parsed.before_help_long);
+    cmd.after_help_long = cmd.after_help_long.or(parsed.after_help_long);
+    cmd.select = cmd.select.or(parsed.select);
+    cmd.examples.extend(parsed.examples);
+    cmd.outputs.extend(parsed.outputs);
+    cmd.exit_codes.extend(parsed.exit_codes);
+    cmd.complete.extend(parsed.complete);
     let mut node = usage::kdl::KdlNode::from(&cmd);
     node.autoformat();
     let kdl = node.to_string();
-    declares_only(&kdl, name).then_some(kdl)
+    Some(check(&kdl, name).map(|()| kdl).map_err(broken))
 }
 
 /// Run `<exe> --usage` and return its stdout when it exits 0 within [`EXEC_TIMEOUT`].
@@ -170,6 +276,30 @@ mod tests {
     fn bare_spec_is_a_valid_passthrough() {
         let kdl = bare_kdl("foo-bar");
         assert!(declares_only(&kdl, "foo-bar"));
+    }
+
+    #[test]
+    fn worst_effect_covers_the_tree_and_never_calls_unknown_safe() {
+        let effect = |kdl: &str| {
+            let name = "x".to_string();
+            let source = SpecSource::Sidecar;
+            let kdl = kdl.to_string();
+            worst_effect(&ExternalSpec { name, source, kdl }.command().unwrap())
+        };
+        assert_eq!(effect("cmd x effect=read"), Some(SpecCommandEffect::Read));
+        assert_eq!(effect("cmd x"), None);
+        assert_eq!(
+            effect("cmd x effect=read { cmd a effect=write; cmd b effect=read }"),
+            Some(SpecCommandEffect::Write)
+        );
+        assert_eq!(
+            effect("cmd x effect=read { cmd a effect=write; cmd b }"),
+            None
+        );
+        assert_eq!(
+            effect("cmd x { flag \"--wipe\" effect=destructive }"),
+            Some(SpecCommandEffect::Destructive)
+        );
     }
 
     #[test]

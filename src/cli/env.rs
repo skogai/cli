@@ -1,6 +1,7 @@
 use std::io::Write;
 
 use clap::Args;
+use schemars::JsonSchema;
 use serde::Serialize;
 
 use crate::context::{SkogaiContext, ValueSource};
@@ -10,7 +11,7 @@ use crate::output::Output;
 #[derive(Debug, Args)]
 pub struct EnvArgs {}
 
-#[derive(Debug, Serialize)]
+#[derive(Debug, Serialize, JsonSchema)]
 pub struct EnvEntry {
     pub key: String,
     pub value: Option<String>,
@@ -19,7 +20,7 @@ pub struct EnvEntry {
     pub exists: Option<bool>,
 }
 
-#[derive(Debug, Serialize)]
+#[derive(Debug, Serialize, JsonSchema)]
 pub struct EnvReport {
     pub cwd: String,
     pub git_root: Option<String>,

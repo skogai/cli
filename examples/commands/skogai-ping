@@ -5,7 +5,8 @@ set -euo pipefail
 if [ "${1:-}" = "--usage" ]; then
   cat <<'KDL'
 cmd ping help="Reply pong (template: --usage)" effect=read {
-    flag "-c --count <n>" help="How many pongs"
+    flag "-c --count <n>" help="How many pongs" default="1"
+    example "skogai ping -c 3" header="Three pongs"
 }
 KDL
   exit 0

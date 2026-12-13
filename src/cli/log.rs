@@ -4,6 +4,7 @@ use std::io::{BufRead, BufReader, Write};
 use std::path::{Path, PathBuf};
 
 use clap::{Args, Subcommand};
+use schemars::JsonSchema;
 use serde::Serialize;
 use serde_json::Value;
 
@@ -56,7 +57,7 @@ pub struct LogShowArgs {
 ///
 /// Field order matches the `skogai-runner` contract (`tests/log.bats`):
 /// `run`, `module`, `revision`, `started`, `ended`, `outcome`, `verdict`, `changed`.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, JsonSchema)]
 pub struct RunSummary {
     pub run: String,
     pub module: Option<String>,
@@ -79,7 +80,7 @@ struct LoadedLog {
     skipped: usize,
 }
 
-fn resolve_log_path(flag: Option<&Path>, ctx: &SkogaiContext) -> PathBuf {
+pub(crate) fn resolve_log_path(flag: Option<&Path>, ctx: &SkogaiContext) -> PathBuf {
     match flag {
         Some(p) if !p.as_os_str().is_empty() => p.to_path_buf(),
         _ => ctx.log_file.path.clone(),
@@ -132,6 +133,14 @@ fn load_log(path: &Path) -> Result<Option<LoadedLog>, SkogaiError> {
     }
 
     Ok(Some(LoadedLog { lines, skipped }))
+}
+
+/// Every run in the log for completion: an unreadable or missing log has none.
+pub(crate) fn read_summaries(path: &Path) -> Vec<RunSummary> {
+    match load_log(path) {
+        Ok(Some(loaded)) => summarize_runs(&loaded.lines),
+        _ => Vec::new(),
+    }
 }
 
 fn summarize_runs(lines: &[ParsedLine]) -> Vec<RunSummary> {

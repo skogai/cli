@@ -14,6 +14,10 @@ level: L2
 
 The draft step makes sure a release is never visible without its signature. If a run fails midway, a draft is left behind; delete it before re-tagging.
 
+## CLI compatibility
+
+CI runs `scripts/spec-diff.sh`, which compares the built spec with the latest release's `skogai.usage.kdl` using `usage diff`. A breaking change (a removed flag, a narrower value) fails unless the version announces it: a new minor below 1.0, a new major after. `mise run usage:diff [vX.Y.Z]` does the same locally. A usage-lib upgrade can report differences that are only the bridge learning to say more; read the findings before bumping for them.
+
 ## Packslip resources
 
 `cli-spec/usage=asset:skogai.usage.kdl`, `man=asset:skogai.1`, `skill/skogai=repo:skills/skogai`. mise installs only static man pages, so the man page must be an asset, not `exec:`. `mise skills sync` links the skill at the matching version.

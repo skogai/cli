@@ -17,14 +17,14 @@ skogai/skogai (hub)                       skogai/cli (this repo)
 ```
 
 - The hub pins `latest`, so the installed binary only moves when a `v*` tag is released. A merge to `master` changes nothing on installed machines.
-- mise builds completions from the signed `skogai.usage.kdl` and installs `skogai.1` as the man page. skogai has no completion code.
+- mise builds completions from the signed `skogai.usage.kdl` and installs `skogai.1` as the man page. skogai only supplies values: `complete` nodes in the spec call `skogai __complete <kind>` for run IDs, outcomes, modules and command names.
 - Inside this repo, `mise.toml` puts `./target/debug` first on `PATH`, so a local build shadows the installed one.
 
 ## Containers: what runs
 
 | Piece | Lives | Notes |
 | --- | --- | --- |
-| `skogai` binary | this repo | Read-only built-ins: `usage`, `manpage`, `env`, `doctor`, `commands`, `log` |
+| `skogai` binary | this repo | Read-only built-ins: `usage`, `manpage`, `env`, `doctor`, `commands`, `log`, `help`, and `__complete` for TAB |
 | `skogai-<name>` extensions | any commands dir or `PATH` | Run as child processes; describe themselves for completion. See [extensions.md](extensions.md) |
 | `skogai-runner` | outside this repo | Writes `run.jsonl`; skogai only reads it. See [run-log.md](run-log.md) |
 | mise, fnox, git, usage | installed by the hub | Doctor shells out to them; skogai links no library for them |
@@ -41,4 +41,14 @@ skogai/skogai (hub)                       skogai/cli (this repo)
 
 Each subcommand that reports something has a pure `build_report(…)` that takes its inputs (ctx, `PATH`, a `MiseEnv`) as arguments, and a thin `run` that prints the report. Tests call `build_report` with fake inputs. Keep that split for new commands.
 
-`build_usage_spec()` in [`src/cli/mod.rs`](../../src/cli/mod.rs) starts from clap and adds what clap can't express: `effect`, env bindings for flags, exit codes, and the `mount` for externals.
+## The usage spec
+
+[`src/cli/spec.rs`](../../src/cli/spec.rs) starts from clap and adds what clap can't express. Three versions of it exist:
+
+| Function | Adds | Read by |
+| --- | --- | --- |
+| `build_usage_spec()` | effect, env bindings, outputs with JSON Schemas, exit codes, examples, completers, the `mount` | `skogai usage`, so the signed release asset and mise's completion |
+| `build_docs_spec()` | `env` nodes, which need usage 7.5 | the man page, [reference.md](reference.md) |
+| `build_inlined_spec()` | extensions instead of the mount | `skogai usage --all`, `skogai help <extension>` |
+
+The first one has a floor. mise completes `skogai` with the usage-lib compiled into it, and usage-lib refuses a spec with a node it doesn't know, so a too-new node would switch completion off for everyone on an older mise. `MIN_USAGE_VERSION` is the usage-lib in the hub's `min_version` mise, and `tests/spec-floor` parses the spec with exactly that version. Raise both together when the hub raises its `min_version`.

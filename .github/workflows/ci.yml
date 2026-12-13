@@ -26,6 +26,11 @@ jobs:
           persist-credentials: false
       - name: Install Rust components
         run: rustup component add rustfmt clippy
+      # The tests lint and complete against the real usage CLI when it is on PATH.
+      - uses: jdx/mise-action@7e2b3c3d1450331892809a84e22e30e3f52c1e92 # v5.5.0
+        with:
+          install_args: usage
+      - run: usage --version
       - name: Check formatting
         run: cargo fmt --all -- --check
       - name: Run clippy
@@ -43,8 +48,11 @@ jobs:
         run: |
           cargo build --locked
           target/debug/skogai usage > skogai.usage.kdl
-          test -s skogai.usage.kdl
-          grep -Eq '^bin "?skogai"?' skogai.usage.kdl
+          usage lint skogai.usage.kdl --warnings-as-errors
           target/debug/skogai manpage > skogai.1
           test -s skogai.1
           grep -Fq '.TH ' skogai.1
+      - name: Parse the spec with the oldest supported usage
+        run: cargo run --locked --manifest-path tests/spec-floor/Cargo.toml < skogai.usage.kdl
+      - name: Compare the CLI with the latest release
+        run: scripts/spec-diff.sh
