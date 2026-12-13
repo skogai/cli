@@ -6,6 +6,12 @@ Entries before 0.2.0 were reconstructed from git history.
 
 ## [Unreleased]
 
+## [0.5.1] - 2026-12-13
+
+### Fixed
+
+- Merging a version bump releases again: `tag-release.yml` had a duplicate `env` key and failed to parse, so 0.5.0's successor would never have been tagged. Reverts a stale replay of the 0.2.2 workflow change.
+
 ## [0.5.0] - 2026-12-13
 
 ### Added
@@ -72,10 +78,6 @@ Entries before 0.2.0 were reconstructed from git history.
 - `mise run smoke-release [vX.Y.Z]` (`scripts/smoke-release.sh`): downloads a published release's Linux binary and checks it in a throwaway directory.
 - `scripts/install.sh`: installs or updates `skogai` from a GitHub release on machines without mise, checking the archive's sha256 against the release's packslip manifest. `--claude` also installs the version-matched agent skill and prints `skogai doctor`, for a Claude Code cloud environment's setup script.
 
-### Changed
-
-- Every change is released: each PR bumps the version and adds its changelog section.
-
 ## [0.2.1] - 2026-12-10
 
 ### Added
@@ -127,7 +129,8 @@ The `skogai` binary, usage spec, man page and skill are unchanged from 0.1.3. Th
 
 - First release: the `skogai` CLI scaffold with its usage spec, and the signed packslip release workflow.
 
-[Unreleased]: https://github.com/skogai/cli/compare/v0.5.0...HEAD
+[Unreleased]: https://github.com/skogai/cli/compare/v0.5.1...HEAD
+[0.5.1]: https://github.com/skogai/cli/compare/v0.5.0...v0.5.1
 [0.5.0]: https://github.com/skogai/cli/compare/v0.4.1...v0.5.0
 [0.4.1]: https://github.com/skogai/cli/compare/v0.4.0...v0.4.1
 [0.4.0]: https://github.com/skogai/cli/compare/v0.3.2...v0.4.0
