@@ -1,0 +1,107 @@
+#!/usr/bin/env bash
+# skogai, the argc edition: launcher and completion entry point.
+#
+# Running: resolve the SKOGAI* context, load the config layers, put every active module next to
+# the core in one directory (the farm, see lib/skogai.sh) and let argc take it from there.
+# Completing: argc reads this file's tags, finds one argument that swallows the whole line, and
+# asks _choice_skogai, which asks argc again about the farm. That makes completion follow the
+# directory you are in, with nothing generated or installed per module.
+#
+# @describe The SkogAI command-line entrypoint (argc edition)
+# @arg line~[?`_choice_skogai`]
+
+set -uo pipefail
+# shellcheck source=../lib/skogai.sh
+. "$(dirname "$(realpath "${BASH_SOURCE[0]}")")/../lib/skogai.sh"
+
+# Walk the words before the command. Sets FIRST (the command, or empty), LAYER, and exports the
+# global flags as env: argc does not pass a parent's options to an external subcommand. ASKED is
+# a --help or --version that comes first: argc would still run the external subcommand after it.
+_leading() {
+    local word
+    FIRST="" LAYER="" ASKED=""
+    while (($#)); do
+        word="$1" && shift
+        case "$word" in
+        +?*) LAYER="${word#+}" ;;
+        --json)
+            [[ -n ${SKOGAI_SOURCE[SKOGAI_JSON]:-} ]] || SKOGAI_SOURCE[SKOGAI_JSON]=flag
+            export SKOGAI_JSON=true
+            ;;
+        --quiet) export SKOGAI_QUIET=1 ;;
+        --verbose) export SKOGAI_VERBOSE=$((${SKOGAI_VERBOSE:-0} + 1)) ;;
+        --color=*) export SKOGAI_COLOR="${word#*=}" ;;
+        --color) (($#)) && export SKOGAI_COLOR="$1" && shift ;;
+        -[qv]*)
+            [[ $word == *q* ]] && export SKOGAI_QUIET=1
+            word="${word//[^v]/}"
+            [[ -z $word ]] || export SKOGAI_VERBOSE=$((${SKOGAI_VERBOSE:-0} + ${#word}))
+            ;;
+        -h | --help | -V | --version) ASKED="$word" && return ;;
+        -*) ;;
+        *) FIRST="$word" && return ;;
+        esac
+    done
+}
+
+# Everything a command line needs before argc sees it. Sets REPLY to the farm.
+_prepare() {
+    local key sources=""
+    [[ -z ${SKOGAI_JSON:-} ]] || SKOGAI_SOURCE[SKOGAI_JSON]="env"
+    _leading "$@"
+    skogai_context
+    skogai_load_config
+    for key in "${!SKOGAI_SOURCE[@]}"; do sources+=" $key=${SKOGAI_SOURCE[$key]}"; done
+    export SKOGAI_ARGC_SOURCES="${sources# }"
+    skogai_farm "$LAYER"
+}
+
+_choice_skogai() {
+    # shellcheck disable=SC2154 # set by argc
+    local -a words=("${argc__args[@]:1}")
+    ((${#words[@]})) || words=("")
+    words[-1]="$ARGC_LAST_ARG"
+    local script farm
+    _prepare "${words[@]:0:${#words[@]}-1}" || return 0
+    farm="$REPLY" script="$REPLY/skogai"
+    # argc offers external subcommands at every level once it knows about them, so below a
+    # command of its own the core is completed where it has no neighbours.
+    [[ -z $FIRST || -e $farm/skogai-$FIRST ]] || script="$SKOGAI_ARGC_ROOT/core/skogai"
+    skogai_complete argc "$script" skogai "${words[@]}"
+}
+
+if [[ ${1:-} == ___internal___ ]]; then
+    eval "$(argc --argc-eval "$0" "$@")"
+    exit
+fi
+
+command -v argc >/dev/null || skogai_die 1 "argc not found on PATH (mise use argc)"
+
+# argc exits 1 when it rejects a command line; skogai's contract says 2. The rejection is a
+# heredoc followed by `exit 1` in what --argc-eval prints, so it can be told from a script's own
+# exit 1. Exported, so it reaches the core and every module without a line in any of them.
+# shellcheck disable=SC2317,SC2329 # called by the scripts below
+argc() {
+    local code
+    if [[ ${1:-} != --argc-eval ]]; then
+        command argc "$@"
+        return
+    fi
+    code="$(command argc "$@")" || return
+    case "$code" in
+    "command cat >&2 <<-'EOF'"*$'\nexit 1') code="${code%1}2" ;;
+    "command cat >&2 <<-'EOF'"*$'\nexit 0') code="command cat${code#command cat >&2}" ;;
+    esac
+    printf '%s\n' "$code"
+}
+export -f argc
+
+_prepare "$@" || skogai_die 4 "cannot write ${XDG_CACHE_HOME:-$HOME/.cache}/skogai/argc"
+# argc completes a symbol's values but does not validate them.
+[[ " env local config system path shipped " == *" ${LAYER:-local} "* ]] ||
+    skogai_die 2 "no such layer: +$LAYER (env, local, config, system, path, shipped)"
+# argc also looks for external subcommands below the first level, and runs what it finds: in the
+# farm, `skogai help config` would run skogai-config. So a built-in runs where it has no neighbours.
+[[ -z $FIRST || " ls$SKOGAI_RESERVED" != *" $FIRST "* ]] || REPLY="$SKOGAI_ARGC_ROOT/core"
+[[ -z $ASKED ]] || set -- "$ASKED"
+exec bash "$REPLY/skogai" "$@"

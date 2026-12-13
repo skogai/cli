@@ -54,6 +54,7 @@ Read the doc for the area you touch; each is one hop from here. Claude Code also
 - [.skogai/docs/doctor.md](.skogai/docs/doctor.md) — check catalogue, gating, rules for new checks
 - [.skogai/docs/run-log.md](.skogai/docs/run-log.md) — `run.jsonl` contract read by `skogai log`
 - [.skogai/docs/reference.md](.skogai/docs/reference.md) — generated: every built-in with flags, JSON Schemas and exit codes
+- [.skogai/docs/usage-vs-argc.md](.skogai/docs/usage-vs-argc.md) — what argc and usage each do better, probed; `argc/` is the prototype behind it, not in releases
 - [.skogai/docs/release.md](.skogai/docs/release.md) — cutting a release, packslip, what cloud sessions can't do
 
 Work items live as issues on `skogai/skogai` (milestones: Agent mail → Hub as one command → Orchestration), not in this repo.

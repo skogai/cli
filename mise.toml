@@ -35,6 +35,10 @@ run = "cargo run --quiet -- usage | cargo run --quiet --locked --manifest-path t
 description = "Run lint and test suite"
 depends = ["lint", "test", "test:install", "test:spec-floor"]
 
+[tasks."argc:check"]
+description = "Lint and test the argc edition in argc/ (needs argc, jq, bats, shellcheck, shfmt)"
+run = "cargo build --quiet && bash argc/Argcfile.sh check"
+
 [tasks.docs]
 description = "Regenerate the reference and the command tables in README and the skill from the usage spec"
 run = "cargo test --quiet --test docs"

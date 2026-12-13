@@ -816,6 +816,18 @@ fn usage_cli_completes_mounted_external_commands() {
         "rejected",
     );
     has(&["skogai", "help", "g"], "greet");
+
+    // `--log` is global, but usage looks for a completer on the command being typed only.
+    fs::write(tmp.path().join("notes.txt"), "").unwrap();
+    let dir = format!("{}/", tmp.path().display());
+    for sub in ["runs", "show"] {
+        let got = complete(&["skogai", "log", sub, "--log", &dir]);
+        assert!(got.iter().any(|w| w.ends_with("run.jsonl")), "{got:?}");
+        assert!(!got.iter().any(|w| w.ends_with("notes.txt")), "{got:?}");
+    }
+    // Nothing to offer, which must not turn into a list of file names.
+    let limits = complete(&["skogai", "log", "runs", "--limit", ""]);
+    assert!(limits.is_empty(), "{limits:?}");
 }
 
 /// Every extension spec in this repo is used, and lints clean together with the built-ins.

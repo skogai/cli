@@ -238,10 +238,11 @@ fn annotate_commands(root: &mut SpecCommand) {
 
     let log = command(root, &["log"]);
     log.effect = Some(SpecCommandEffect::Read);
-    // Replaces the plain `path` completer the bridge derives from `PathBuf`.
-    let mut file = SpecComplete::new("file");
-    file.type_ = Some("file:jsonl".to_string());
-    log.complete.insert("file".to_string(), file);
+    // Replaces the plain `path` completer the bridge derives from `PathBuf`. `--log` is global,
+    // and completion looks only at the command being typed, so each one needs it.
+    for path in [&["log"][..], &["log", "runs"], &["log", "show"]] {
+        complete_type(command(root, path), "file", "file:jsonl");
+    }
 
     let runs = command(root, &["log", "runs"]);
     runs.effect = Some(SpecCommandEffect::Read);
@@ -270,6 +271,8 @@ fn annotate_commands(root: &mut SpecCommand) {
     }
     complete_with(runs, "outcome", "outcomes");
     complete_with(runs, "module", "modules");
+    // Nothing to offer, and without a completer TAB falls back to file names.
+    complete_type(runs, "n", "none");
 
     let show = command(root, &["log", "show"]);
     show.effect = Some(SpecCommandEffect::Read);
@@ -313,6 +316,13 @@ fn command<'a>(root: &'a mut SpecCommand, path: &[&str]) -> &'a mut SpecCommand 
 fn complete_with(cmd: &mut SpecCommand, arg: &str, kind: &str) {
     let run = format!("skogai __complete {kind} -- {{{{ words | shell_join }}}}");
     let complete = SpecComplete::new(arg).run(run).descriptions(true);
+    cmd.complete.insert(arg.to_string(), complete);
+}
+
+/// Complete `arg` with candidates usage knows itself, such as `file:jsonl` or `none`.
+fn complete_type(cmd: &mut SpecCommand, arg: &str, kind: &str) {
+    let mut complete = SpecComplete::new(arg);
+    complete.type_ = Some(kind.to_string());
     cmd.complete.insert(arg.to_string(), complete);
 }
 

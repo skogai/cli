@@ -1,0 +1,451 @@
+#!/usr/bin/env bash
+# @describe The SkogAI command-line entrypoint
+#
+# Modules are argc scripts named skogai-<name>. They are found in $SKOGAI_COMMANDS, the local,
+# config and system commands/ dirs, PATH, and the ones shipped with this CLI; the nearest wins.
+# Put +<layer> before a command to look in one layer only: skogai +system hello
+#
+# Exit codes: 0 ok or a check verdict, 1 runtime, 2 usage, 3 rejected by --strict, 4 IO.
+# @meta version 0.5.1
+# @meta binname skogai
+# @meta require-tools jq,awk
+# @meta inherit-flag-options
+# @meta combine-shorts
+# @meta external-subcommands
+# @meta symbol +layer[`_choice_layer`]
+# @meta effect read
+# @flag --json $SKOGAI_JSON                      Emit machine-readable JSON on stdout
+# @flag -q --quiet                               Suppress non-essential diagnostics on stderr
+# @flag -v --verbose*                            Increase diagnostic verbosity on stderr
+# @option --color[=auto|always|never] <WHEN>     Control colored output on human-readable views
+
+# shellcheck disable=SC2154 # argc_* are assigned by --argc-eval
+# No `set -u`: argc leaves an optional parameter unset, arrays included.
+set -o pipefail
+# shellcheck source=../lib/skogai.sh
+. "$(dirname "$(realpath "${BASH_SOURCE[0]}")")/../lib/skogai.sh"
+skogai_context
+
+# @cmd Print resolved SkogAI paths and non-secret settings with source attribution
+# @meta effect read
+# @arg key*[`_choice_env_key`]                   Only these settings, all of them if omitted
+env_() {
+    local rows key source exists value width=0
+    rows="$(_env_rows)"
+    if [[ ${#argc_key[@]} -gt 0 ]]; then
+        rows="$(for key in "${argc_key[@]}"; do grep -m1 "^$key"$'\t' <<<"$rows"; done)"
+    fi
+    if [[ -n ${argc_json:-} ]]; then
+        jq -Rn --arg cwd "$(pwd -P)" --arg git "$SKOGAI_GIT_ROOT" '
+            { cwd: $cwd, git_root: ($git | if . == "" then null else . end),
+              entries: [inputs | split("\t") | {key: .[0], value: (if .[3] == "" then null else .[3] end), source: .[1]}
+                + (if .[2] == "-" then {} else {exists: (.[2] == "present")} end)] }' <<<"$rows"
+        return
+    fi
+    while IFS=$'\t' read -r key _; do ((${#key} > width)) && width=${#key}; done <<<"$rows"
+    while IFS=$'\t' read -r key source exists value; do
+        printf '%-*s  %-7s  %-7s  %s\n' "$width" "$key" "$source" "$exists" "${value:--}"
+    done <<<"$rows"
+}
+
+# @cmd Check SkogAI paths, toolchain binaries, and discovered external commands
+#
+# The exit code is 0 whatever the verdict is, unless --strict is given.
+# @meta effect read
+# @flag --strict                                 Exit with code 3 if any required check fails
+# @option --category*,[path|tool|completion|commands] <NAME>  Only these groups of checks
+# @arg check*[`_choice_check`]                   Only these checks, all of them if omitted
+doctor() {
+    local rows verdict=ok name status detail width=0 key
+    rows="$(_checks)"
+    if [[ ${#argc_category[@]} -gt 0 ]]; then
+        rows="$(awk -F '\t' -v want=" ${argc_category[*]} " 'index(want, " " $2 " ")' <<<"$rows")"
+    fi
+    if [[ ${#argc_check[@]} -gt 0 ]]; then
+        rows="$(for key in "${argc_check[@]}"; do grep -m1 "^$key"$'\t' <<<"$rows"; done)"
+    fi
+    [[ $rows != *$'\twarn\t'* ]] || verdict=warn
+    [[ $rows != *$'\tfail\t'* ]] || verdict=fail
+    if [[ -n ${argc_json:-} ]]; then
+        jq -Rn --arg verdict "$verdict" --argjson strict "$([[ -n ${argc_strict:-} ]] && echo true || echo false)" \
+            --argjson externals "$(_externals_json)" '
+            { verdict: $verdict, strict: $strict,
+              checks: [inputs | select(. != "") | split("\t") | {name: .[0], category: .[1], required: (.[2] == "true"), status: .[3], detail: .[4]}],
+              external_commands: $externals }' <<<"$rows"
+    else
+        printf 'verdict: %s\n' "$(_paint "$verdict")"
+        while IFS=$'\t' read -r name _; do ((${#name} > width)) && width=${#name}; done <<<"$rows"
+        while IFS=$'\t' read -r name _ _ status detail; do
+            [[ -z $name ]] || printf '  %s  %-*s  %s\n' "$(_paint "$status" 4)" "$width" "$name" "$detail"
+        done <<<"$rows"
+    fi
+    [[ $verdict != fail || -z ${argc_strict:-} ]] || exit 3
+}
+
+# @cmd List built-in and discovered external skogai-* commands
+# @meta effect read
+# @option --kind[builtin|external]               Only this kind
+# @alias ls
+commands() {
+    local rows name kind effect about path by width=0
+    rows="$(
+        [[ ${argc_kind:-builtin} != builtin ]] || _builtins
+        [[ ${argc_kind:-external} != external ]] || _externals
+    )"
+    if [[ -n ${argc_json:-} ]]; then
+        jq -Rn '{commands: [inputs | split("\t") | {name: .[0], kind: .[1]}
+            + (if .[2] != "" then {effect: .[2]} else {} end)
+            + (if .[3] != "" then {description: .[3]} else {} end)
+            + (if .[4] != "" then {path: .[4]} else {} end)
+            + {shadowed: (.[5] != "")}
+            + (if .[5] != "" then {shadowed_by: .[5]} else {} end)]}' <<<"$rows"
+        return
+    fi
+    while IFS=$'\t' read -r name _; do ((${#name} > width)) && width=${#name}; done <<<"$rows"
+    while IFS=$'\x1f' read -r name kind effect about path by; do
+        [[ -z $by ]] || about="$path (shadowed by $by)" path=""
+        printf '%-*s  %-8s  %-11s  %s\n' "$width" "$name" "$kind" "${effect:--}" "$about${path:+  [$path]}"
+    done <<<"${rows//$'\t'/$'\x1f'}"
+}
+
+# @cmd Print the help of a built-in or external command
+#
+# Rendered from the command's tags, or from its usage spec when it is not an argc script. The
+# command itself does not run.
+# @meta effect read
+# @arg command*[?`_choice_help`]   Command path, such as `log runs` (default: skogai itself)
+help() {
+    _command_tree "${argc_command[@]}" >/dev/null ||
+        skogai_die 2 "no such command: ${argc_command[*]}. Run \`skogai commands\` to list available commands."
+    local code
+    code="$(argc --argc-eval "$REPLY" "${argc_command[@]:REPLY_DEPTH}" --help)"
+    # A command that passes every argument through has no page; --help would reach the command.
+    if [[ $code == "command cat "* ]]; then
+        eval "$code"
+    else
+        printf 'Usage: skogai %s [ARGS]...\n\nIt has no usage spec. Try: skogai %s --help\n' "${argc_command[*]}" "${argc_command[*]}"
+    fi
+}
+
+# @cmd Read the append-only JSONL run event log
+# @meta effect read
+log() { :; }
+
+# @cmd One compact JSON object per run in first-seen order
+# @meta effect read
+# @meta default-subcommand
+# @option --log $SKOGAI_LOG <FILE:.jsonl>        JSONL event log file (defaults to $SKOGAI_STATE_DIR/run.jsonl)
+# @option --status*,[?`_choice_outcome`] <OUTCOME>  Filter runs by outcome (repeatable; "interrupted" for runs without an end event)
+# @option --module[?`_choice_run_module`]        Filter runs by module name
+# @option --limit[`_valid_limit`] <N>            Show at most the last N matching runs
+log::runs() {
+    local file
+    file="$(_log_file)" || exit $?
+    [[ -n $file ]] || return 0
+    _run_summaries "$file" | jq -cn --arg module "${argc_module:-}" --arg limit "${argc_limit:-}" '
+        $ARGS.positional as $status
+        | [inputs
+            | select(($status | length) == 0 or ((.outcome // "interrupted") as $o | any($status[]; . == $o or (. == "null" and $o == "interrupted"))))
+            | select($module == "" or .module == $module)]
+        | if $limit == "" then . else .[([length - ($limit | tonumber), 0] | max):] end
+        | .[]' --args -- "${argc_status[@]}"
+    _warn_skipped "$file"
+}
+
+# @cmd Print the raw JSONL events of one run (by full ID or unique prefix)
+# @meta effect read
+# @option --log $SKOGAI_LOG <FILE:.jsonl>        JSONL event log file (defaults to $SKOGAI_STATE_DIR/run.jsonl)
+# @arg run![?`_choice_run`]                      Full run ID or unique prefix
+log::show() {
+    local file run=""
+    file="$(_log_file)" || exit $?
+    [[ -z $file ]] || run="$(_run_ids "$file" | awk -v want="$argc_run" '
+        $0 == want { exact = 1 }
+        index($0, want) == 1 { n++; found = $0 }
+        END { if (exact) print want; else if (n == 1) print found; else if (n > 1) print "*" }')"
+    [[ $run != "*" ]] || skogai_die 2 "ambiguous run: $argc_run"
+    [[ -n $run ]] || skogai_die 2 "no such run: $argc_run"
+    # The raw line goes out as it came in, so only its run is parsed.
+    jq -Rr --arg run "$run" 'select((fromjson? | objects | .run) == $run)' "$file"
+    _warn_skipped "$file"
+}
+
+# @cmd Print the usage spec (KDL) for this CLI
+#
+# Translated from this script's own tags, so `usage` can render docs, man pages and SDKs from it.
+# @meta effect read
+# @option --format[=kdl|argc] <FORMAT>           KDL for usage, or argc's own JSON export
+# @option --complete~ <WORD>                     Complete a command line; the spec calls this at TAB time
+usage() {
+    if [[ ${#argc_complete[@]} -gt 0 ]]; then
+        skogai_complete usage "$SKOGAI_ARGC_ROOT/core/skogai" "${argc_complete[@]}"
+    elif [[ $argc_format == argc ]]; then
+        argc --argc-export "$SKOGAI_ARGC_ROOT/core/skogai"
+    else
+        argc --argc-export "$SKOGAI_ARGC_ROOT/core/skogai" | jq -r -L "$SKOGAI_ARGC_ROOT/lib" --arg name "" -f "$SKOGAI_ARGC_ROOT/lib/argc-to-usage.jq"
+    fi
+}
+
+# --- hooks -------------------------------------------------------------------
+
+# argc also calls the hooks around choice functions, where stdout is the candidate list. So a
+# hook must write to stderr only, and stay quiet while completing.
+_argc_before() {
+    [[ -z ${ARGC_COMPGEN:-} && ${argc_verbose:-0} -gt 0 && -z ${argc_quiet:-} ]] || return 0
+    printf 'skogai: %s (local %s, hub %s)\n' "${argc__fn:-}" "$SKOGAI_LOCAL_DIR" "${SKOGAI:-none}" >&2
+}
+
+# --- choices -----------------------------------------------------------------
+
+_choice_layer() {
+    skogai_layers | awk -F '\t' '
+        $1 == "path" { if (!path++) print "path\t/color:default\tskogai-* on PATH"; next }
+        !seen[$1 $2]++ { if (!once[$1]++) print $1 "\t/color:cyan\t" $2 }'
+}
+
+_choice_env_key() {
+    _env_rows | awk -F '\t' '{ print $1 "\t/color:" ($3 == "missing" ? "yellow" : "green") "\t" ($4 == "" ? "-" : $4) }'
+}
+
+_choice_check() {
+    _checks | awk -F '\t' 'BEGIN { c["ok"] = "green"; c["warn"] = "yellow"; c["fail"] = "red,bold" }
+        { print $1 "\t/color:" c[$4] "\t" $4 ": " $5 }'
+}
+
+_choice_outcome() {
+    _run_table '.outcome // "interrupted"'
+}
+
+_choice_run_module() {
+    _run_table '.module // empty'
+}
+
+# Runs, newest first. With a typed prefix argc filters; --log and --module style context is
+# already in argc_*, because argc parsed the line before asking.
+_choice_run() {
+    local file
+    file="$(_log_file 2>/dev/null)" && [[ -n $file ]] || return 0
+    _run_summaries "$file" | jq -rs '
+        {"ok": "green", "unchanged": "cyan", "rejected": "red", "error": "red,bold"} as $color
+        | reverse | .[:200][]
+        | "\(.run)\t/color:\($color[.outcome // ""] // "yellow")\t\(.module // "-") \(.outcome // "interrupted") \(.started // "")"'
+}
+
+_valid_limit() { skogai_valid_int "${argc_limit:-}" 0 "" 1 10 50 100; }
+
+# --- data --------------------------------------------------------------------
+
+# Where a context variable came from. The launcher resolved it before exporting it, so here
+# every variable looks like it was set by the caller; the launcher's record wins.
+_source() {
+    local record=" ${SKOGAI_ARGC_SOURCES:-} "
+    if [[ $record == *" $1="* ]]; then
+        record="${record#* "$1"=}"
+        REPLY="${record%% *}"
+    else
+        REPLY="${SKOGAI_SOURCE[$1]:-default}"
+    fi
+}
+
+# key, source, present|missing|-, value
+_env_rows() {
+    local key dirs="" layer dir state
+    for key in SKOGAI SKOGAI_LOCAL_DIR SKOGAI_CONFIG_DIR SKOGAI_STATE_DIR SKOGAI_SYSTEM_DIR; do
+        _source "$key"
+        [[ -n ${!key:-} && -e ${!key} ]] && state=present || state=missing
+        printf '%s\t%s\t%s\t%s\n' "$key" "$REPLY" "$state" "${!key:-}"
+    done
+    state=missing
+    local -A seen=()
+    while IFS=$'\t' read -r layer dir; do
+        [[ $layer != path && $layer != shipped && -z ${seen[$dir]:-} ]] || continue
+        seen[$dir]=1 dirs+=":$dir"
+        [[ ! -e $dir ]] || state=present
+    done < <(skogai_layers)
+    printf 'SKOGAI_COMMANDS\t%s\t%s\t%s\n' "$([[ ${SKOGAI_COMMANDS:-} == *[!:]* ]] && echo env || echo default)" "$state" "${dirs#:}"
+    dir="${SKOGAI_LOG:-$SKOGAI_STATE_DIR/run.jsonl}"
+    [[ -e $dir ]] && state=present || state=missing
+    printf 'SKOGAI_LOG\t%s\t%s\t%s\n' "$([[ -n ${SKOGAI_LOG:-} ]] && echo env || echo default)" "$state" "$dir"
+    _source SKOGAI_JSON
+    [[ $REPLY != default || -z ${argc_json:-} ]] || REPLY=flag
+    printf 'SKOGAI_JSON\t%s\t-\t%s\n' "$REPLY" "$([[ -n ${argc_json:-} ]] && echo true || echo false)"
+    printf 'NO_COLOR\t%s\t-\t%s\n' "$([[ -n ${NO_COLOR:-} ]] && echo env || echo default)" "${NO_COLOR:-}"
+}
+
+# name, category, required, status, detail
+_checks() {
+    _source SKOGAI
+    if [[ -z ${SKOGAI:-} ]]; then
+        _check hub_dir path false warn "not found (set SKOGAI or run inside a .skogai/ hub)"
+    elif [[ -d $SKOGAI ]]; then
+        _check hub_dir path "$([[ $REPLY == env ]] && echo true || echo false)" ok "$SKOGAI ($REPLY)"
+    else
+        _check hub_dir path true fail "$SKOGAI does not exist or is not a directory ($REPLY)"
+    fi
+    local key path tool
+    for key in local_dir config_dir state_dir system_dir; do
+        path="SKOGAI_${key^^}"
+        _source "$path"
+        path="${!path}"
+        if [[ -d $path ]]; then
+            _check "$key" path false ok "$path ($REPLY)"
+        elif [[ -e $path ]]; then
+            _check "$key" path true fail "$path exists but is not a directory"
+        else
+            _check "$key" path false ok "$path (not created yet, $REPLY)"
+        fi
+    done
+    path="${SKOGAI_LOG:-$SKOGAI_STATE_DIR/run.jsonl}"
+    if [[ -e ${path%/*} && ! -d ${path%/*} ]]; then
+        _check log_file path true fail "$path: Not a directory (os error 20)"
+    elif [[ ! -e $path ]]; then
+        _check log_file path false ok "$path (not created yet)"
+    elif [[ ! -f $path ]]; then
+        _check log_file path true fail "$path exists but is not a regular file"
+    elif [[ -r $path ]]; then
+        _check log_file path false ok "$path (readable)"
+    else
+        _check log_file path true fail "$path is not readable"
+    fi
+
+    for tool in git mise usage fnox; do
+        key=$([[ $tool == git ]] && echo true || echo false)
+        if path="$(type -P "$tool")"; then
+            _check "$tool" tool "$key" ok "$path"
+        else
+            _check "$tool" tool "$key" "$([[ $key == true ]] && echo fail || echo warn)" "not found on PATH"
+        fi
+    done
+
+    # argc completes a command by finding a file with its name, so the launcher has to be the
+    # skogai on PATH or on ARGC_COMPLETIONS_PATH.
+    path="$(type -P skogai || true)"
+    if [[ -n $path && $(realpath "$path") == "$SKOGAI_ARGC_ROOT/bin/skogai" ]]; then
+        _check argc_completion completion false ok "$path is the argc edition"
+    elif _on_completions_path; then
+        _check argc_completion completion false ok "$REPLY links to the argc edition"
+    else
+        _check argc_completion completion false warn "skogai on PATH is ${path:-missing}; TAB will not reach this edition"
+    fi
+
+    local active shadowed
+    read -r active shadowed < <(skogai_modules | awk -F '\t' '$4 == "" { a++ } $4 != "" { s++ } END { print a + 0, s + 0 }')
+    _check external_commands commands false "$([[ $shadowed -gt 0 ]] && echo warn || echo ok)" "$active active, $shadowed shadowed"
+}
+
+_check() {
+    local IFS=$'\t'
+    printf '%s\n' "$*"
+}
+
+_on_completions_path() {
+    local dir IFS=:
+    for dir in ${ARGC_COMPLETIONS_PATH:-}; do
+        REPLY="$dir/skogai.sh"
+        [[ -e $REPLY && $REPLY -ef $SKOGAI_ARGC_ROOT/bin/skogai ]] && return 0
+    done
+    return 1
+}
+
+# name, kind, effect, description, path, shadowed_by: this script's own commands as argc sees them.
+_builtins() {
+    argc --argc-export "$SKOGAI_ARGC_ROOT/core/skogai" |
+        jq -r -L "$SKOGAI_ARGC_ROOT/lib" 'include "effects";
+            with_effects | .subcommands[] | [.name, "builtin", worst_effect // "", (.describe | split("\n")[0]), "", ""] | @tsv'
+}
+
+# The same for modules. The farm has a script argc can read for each active one, whatever the
+# module itself is written in.
+_externals() {
+    local name layer path by farm summary
+    skogai_farm
+    farm="$REPLY"
+    while IFS=$'\t' read -r name layer path by; do
+        summary=""
+        [[ -n $by ]] || summary="$(argc --argc-export "$farm/skogai-$name" 2>/dev/null |
+            jq -r -L "$SKOGAI_ARGC_ROOT/lib" 'include "effects"; [worst_effect // "", (.describe | split("\n")[0])] | @tsv')"
+        printf '%s\texternal\t%s\t%s\t%s\n' "$name" "${summary:-$'\t'}" "$path" "$by"
+    done < <(skogai_modules)
+}
+
+_externals_json() {
+    skogai_modules | jq -Rn '[inputs | split("\t")
+        | {name: .[0], path: .[2], source: (if .[1] == "path" then "path" else "commands_dir" end), shadowed: (.[3] != "")}
+        + (if .[3] != "" then {shadowed_by: .[3]} else {} end)]'
+}
+
+# The commands below the ones already on the line.
+_choice_help() {
+    [[ -n ${ARGC_COMPGEN:-} ]] || return 0
+    local -a path=("${argc_command[@]}")
+    # The word being completed is the last one, when argc counts it as an argument already.
+    [[ ${#path[@]} -eq 0 || ${path[-1]} != "${ARGC_LAST_ARG:-}" ]] || path=("${path[@]:0:${#path[@]}-1}")
+    if [[ ${#path[@]} -eq 0 ]]; then
+        _builtins | cut -f1,4
+        _externals | awk -F '\t' '$6 == "" { print $1 "\t" $4 }'
+        return
+    fi
+    _command_tree "${path[@]}" | jq -r '.subcommands[]? | "\(.name)\t\(.describe | split("\n")[0])"'
+}
+
+# The export of the command at this path; fails when there is none. Sets REPLY to the script
+# that has it and REPLY_DEPTH to how many words name the script itself.
+_command_tree() {
+    skogai_farm
+    REPLY_DEPTH=1
+    [[ -n ${1:-} && -e $REPLY/skogai-$1 ]] && REPLY="$REPLY/skogai-$1" && shift ||
+        { REPLY_DEPTH=0 && REPLY="$SKOGAI_ARGC_ROOT/core/skogai"; }
+    argc --argc-export "$REPLY" | jq -ec '
+        reduce $ARGS.positional[] as $name (.; [.subcommands[]? | select(.name == $name or (.aliases | index($name)))][0])' --args -- "$@"
+}
+
+# The log to read; empty output when it does not exist, which is not an error.
+_log_file() {
+    local file="${argc_log:-${SKOGAI_LOG:-$SKOGAI_STATE_DIR/run.jsonl}}"
+    [[ -e $file ]] || return 0
+    [[ -f $file && -r $file ]] || skogai_die 2 "cannot read log: $file"
+    printf '%s\n' "$file"
+}
+
+_run_summaries() {
+    jq -Rc 'fromjson? | objects | select(.run | type == "string")' "$1" | jq -cs '
+        def str: if type == "string" then . else null end;
+        reduce .[] as $e ({order: [], runs: {}}; (if .runs[$e.run] then . else .order += [$e.run] end) | .runs[$e.run] += [$e])
+        | .runs as $runs | .order[]
+        | $runs[.] as $events | ([$events[] | select(.event == "end")] | last) as $end | ($end.input | objects // {}) as $input
+        | { run: ., module: ($events[0].module | str), revision: ($events[0].revision | str), started: ($events[0].ts | str),
+            ended: ($end.ts | str), outcome: ($end.outcome | str), verdict: ($input.verdict | str),
+            changed: [$input.changed | arrays[] | strings] }'
+}
+
+_run_ids() {
+    jq -Rr 'fromjson? | objects | .run | strings' "$1" | awk '!seen[$0]++'
+}
+
+# Distinct values of a summary field with how many runs have it, most common first.
+_run_table() {
+    local file
+    file="$(_log_file 2>/dev/null)" && [[ -n $file ]] || return 0
+    _run_summaries "$file" | jq -rs "[.[] | $1] | group_by(.) | sort_by(-length)[] | \"\(.[0])\t\(length) runs\""
+}
+
+_warn_skipped() {
+    local skipped
+    [[ -z ${argc_quiet:-} ]] || return 0
+    skipped="$(jq -Rn '[inputs | select((try (fromjson | objects | .run | strings) catch null // null) == null)] | length' "$1")"
+    [[ ${skipped:-0} == 0 ]] || printf 'skipped %s unreadable lines: %s\n' "$skipped" "$1" >&2
+}
+
+# A status word, padded to $2, in color when the output wants it.
+_paint() {
+    local word code
+    printf -v word '%-*s' "${2:-0}" "$1"
+    if [[ ${argc_color:-auto} == always || (${argc_color:-auto} == auto && -t 1 && -z ${NO_COLOR:-}) ]]; then
+        case "$1" in ok) code=32 ;; warn) code=33 ;; *) code='1;31' ;; esac
+        printf '\033[%sm%s\033[0m' "$code" "$word"
+    else
+        printf '%s' "$word"
+    fi
+}
+
+eval "$(argc --argc-eval "$0" "$@")"

@@ -1,0 +1,91 @@
+#!/usr/bin/env bash
+# @describe One small CLI that uses what argc can do; tour.usage.kdl is the same CLI for usage
+# @meta version 1.0.0
+# @meta inherit-flag-options
+# @meta combine-shorts
+# @flag -v --verbose*                        Say more; repeat for more
+# @option --color[=auto|always|never]        When to use color
+
+# shellcheck disable=SC2154 # argc_* are assigned by --argc-eval
+set -o pipefail
+
+# @cmd Deploy services to an environment
+# @alias ship,d
+# @meta effect write
+# @option --strategy[=rolling|blue-green]    How to replace the old version
+# @option --replicas[`_valid_replicas`] <N>  How many copies, 1 to 20
+# @option --label*,[`_choice_label`]         Labels, comma-separated
+# @flag --dry-run                            Only print the plan
+# @flag --force                              Skip the checks
+# @arg env![`_choice_env`]                   Where to
+# @arg service*[`_choice_service`]           Which services; they depend on the environment
+deploy() { echo "deploy ${argc_service[*]:-everything} to $argc_env (${argc_strategy}, ${argc_replicas:-1})"; }
+
+# @cmd Set options, as key=value
+# @meta effect write
+# @arg pair+[?`_choice_pair`] <KEY=VALUE>    Keys first, then the values that key takes
+set_() { printf 'set %s\n' "${argc_pair[@]}"; }
+
+# @cmd Compile
+# @meta effect write
+# @meta symbol +toolchain[`_choice_toolchain`]
+# @option -D-*[?`_choice_define`]            Defines, as -Dkey or -Dkey=value
+# @option --range <FROM> <TO>                Two values in one option
+# @option --follow:[log|tty]                 Needs the = form
+# @option --config <FILE:.toml>              A TOML file
+# @option --root <DIR>                       A directory
+# @arg source[`_choice_source`]              A file, relative to --root
+build() { echo "build ${argc_source:-.} with ${argc_toolchain:-default}: ${!argc_D[*]}"; }
+
+# @cmd Talk to the service
+# @option --token! $TOUR_TOKEN               Required, from here or TOUR_TOKEN
+# @option --retries=3                        Literal default
+# @option --jobs=`_default_jobs`             Computed default
+# @arg args~                                 Everything else, options included
+api() { echo "api retries=$argc_retries args=${argc_args[*]}"; }
+
+# @cmd Remote commands
+remote() { :; }
+
+# @cmd Add a remote
+# @arg name!
+remote::add() { echo "added $argc_name"; }
+
+# @cmd List remotes
+# @meta default-subcommand
+remote::list() { echo "origin"; }
+
+_choice_toolchain() { printf 'stable\nbeta\nnightly\tRebuilt every night\n'; }
+_choice_env() { printf 'dev\t/color:green\tYour own\nstaging\t/color:yellow\tShared\nprod\t/color:red,bold\tCustomers\n'; }
+_choice_service() { [[ ${argc_env:-} == prod ]] && printf 'web\napi\n' || printf 'web\napi\nsandbox\n'; }
+_choice_label() { printf 'team\nurgent\nnight\n'; }
+_choice_source() { printf '__argc_cd=%s\n__argc_value=path:.toml\n' "${argc_root:-.}"; }
+_default_jobs() { echo 4; }
+
+_choice_define() {
+    if [[ ${ARGC_CWORD:-} == opt=* ]]; then
+        printf '__argc_prefix=opt=\n__argc_filter=%s\nspeed\nsize\n' "${ARGC_CWORD#opt=}"
+    else
+        printf 'debug\nopt=\0\tWhat to optimise for\n'
+    fi
+}
+
+_choice_pair() {
+    local key="${ARGC_CWORD%%=*}"
+    if [[ $ARGC_CWORD != *=* ]]; then
+        printf 'level=\0\tHow much to log\nformat=\0\tHow to print\n'
+        return
+    fi
+    printf '__argc_prefix=%s=\n__argc_filter=%s\n' "$key" "${ARGC_CWORD#*=}"
+    case "$key" in level) printf 'debug\ninfo\nwarn\n' ;; format) printf 'text\njson\n' ;; esac
+}
+
+_valid_replicas() {
+    if [[ -n ${ARGC_COMPGEN:-} ]]; then
+        printf '1\n3\n5\n'
+    elif [[ $argc_replicas =~ ^[0-9]+$ ]] && ((argc_replicas >= 1 && argc_replicas <= 20)); then
+        echo "$argc_replicas"
+    else echo "1 to 20"; fi
+}
+
+eval "$(argc --argc-eval "$0" "$@")"

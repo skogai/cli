@@ -1,0 +1,172 @@
+#!/usr/bin/env bash
+# @describe Read and change module settings across the system, config and local layers
+#
+# A setting is an @env SKOGAI_<MODULE>_<KEY> tag in a module: the tag holds its description,
+# default and allowed values, and argc applies them when the module runs. This command writes the
+# value to a layer's skogai.env. Nearest wins: environment, local, config, system, default.
+# @meta version 0.1.0
+# @meta binname skogai config
+# @meta require-tools argc,jq,awk
+
+# shellcheck disable=SC2154 # argc_* are assigned by --argc-eval
+set -o pipefail
+ROOT="$(dirname "$(dirname "$(realpath "${BASH_SOURCE[0]}")")")"
+# shellcheck source=../lib/skogai.sh
+. "$ROOT/lib/skogai.sh"
+skogai_context
+
+# @cmd List every setting, its value, and where the value comes from
+# @meta effect read
+# @meta default-subcommand
+# @flag --json $SKOGAI_JSON                  Print JSON
+# @arg module*[`_choice_module`]             Only settings of these modules
+ls_() {
+    local rows
+    rows="$(_settings | awk -F '\t' -v want=" ${argc_module[*]} " 'want == "  " || index(want, " " $1 " ")')"
+    if [[ -n ${argc_json:-} ]]; then
+        jq -Rn '[inputs | select(. != "") | split("\t") | {key: .[1], module: .[0], value: (if .[3] == "unset" then null else .[2] end), source: .[3],
+            choices: (if .[5] == "" then null else (.[5] | split("|")) end), description: .[6]}]' <<<"$rows"
+        return
+    fi
+    awk -F '\t' '$2 != "" { printf "%-28s %-8s %-16s %s\n", $2, $4, ($4 == "unset" ? "-" : $3), $7 }' <<<"$rows"
+}
+
+# @cmd Print the value of one setting
+# @meta effect read
+# @flag --show-origin                        Also print the layer it comes from
+# @arg key![`_choice_key`]
+get() {
+    _setting "$argc_key"
+    [[ $SOURCE != unset ]] || exit 1
+    [[ -z ${argc_show_origin:-} ]] || printf '%s\t' "$SOURCE"
+    printf '%s\n' "$VALUE"
+}
+
+# @cmd Set one or more settings in a layer
+#
+# The value is checked against the choices the module declares, and TAB offers them after `=`.
+# @meta effect write
+# @option --layer[=local|config|system]      Which skogai.env to write
+# @flag --dry-run                            Print the file instead of writing it
+# @arg pair+[?`_choice_pair`] <KEY=VALUE>
+set_() {
+    local pair key value
+    for pair in "${argc_pair[@]}"; do
+        key="${pair%%=*}" value="${pair#*=}"
+        [[ $pair == *=* ]] || skogai_die 2 "expected KEY=VALUE, got: $pair"
+        [[ $value != *$'\n'* ]] || skogai_die 2 "$key: a value is one line"
+        _setting "$key" || skogai_die 2 "no module declares $key; see skogai config ls"
+        [[ -z $CHOICES || "|$CHOICES|" == *"|$value|"* ]] || skogai_die 2 "invalid value \`$value\` for $key, one of: ${CHOICES//|/, }"
+    done
+    _write "${argc_pair[@]}"
+}
+
+# @cmd Remove settings from a layer
+# @meta effect write
+# @option --layer[=local|config|system]      Which skogai.env to change
+# @flag --dry-run                            Print the file instead of writing it
+# @arg key+[`_choice_set_key`]
+unset_() {
+    _write "${argc_key[@]}"
+}
+
+# @cmd Print the config file of each layer and whether it exists
+# @meta effect read
+files() {
+    local layer
+    for layer in local config system; do
+        skogai_config_file "$layer"
+        printf '%-7s %-8s %s\n' "$layer" "$([[ -f $REPLY ]] && echo present || echo missing)" "$REPLY"
+    done
+}
+
+# Rewrite the layer's file: every key named is dropped, then each KEY=VALUE is appended. Lines
+# this command does not own, comments included, stay as they are.
+_write() {
+    local file tmp item keys=" "
+    skogai_config_file "$argc_layer"
+    file="$REPLY"
+    for item in "$@"; do keys+="${item%%=*} "; done
+    _render() {
+        [[ ! -f $file ]] || awk -v keys="$keys" '{ key = $0; sub(/=.*/, "", key); if (index($0, "=") == 0 || index(keys, " " key " ") == 0) print }' "$file"
+        for item in "$@"; do [[ $item != *=* ]] || printf '%s\n' "$item"; done
+    }
+    [[ -z ${argc_dry_run:-} ]] || { _render "$@" && return; }
+    mkdir -p "${file%/*}" && tmp="$(mktemp "$file.XXXXXX")" || skogai_die 4 "cannot write $file"
+    _render "$@" >"$tmp" && chmod 644 "$tmp" && mv "$tmp" "$file" || { rm -f "$tmp" && skogai_die 4 "cannot write $file"; }
+}
+
+# --- choices -----------------------------------------------------------------
+
+_choice_module() {
+    _settings | awk -F '\t' '{ n[$1]++ } END { for (m in n) print m "\t" n[m] " settings" }'
+}
+
+_choice_key() {
+    _settings | awk -F '\t' '{ print $2 "\t/color:" ($4 == "unset" ? "yellow" : "green") "\t" ($4 == "unset" ? "" : $3 " (" $4 ") ") $7 }'
+}
+
+# Keys the chosen layer really has.
+_choice_set_key() {
+    skogai_config_file "${argc_layer:-local}"
+    skogai_config_read "$REPLY" | awk -F = '{ key = $1; sub(/^[^=]*=/, ""); print key "\t" $0 }'
+}
+
+# KEY= first, without a space after it, then the values that key takes.
+_choice_pair() {
+    local word="$ARGC_CWORD" key
+    if [[ $word != *=* ]]; then
+        _settings | awk -F '\t' '{ printf "%s=%c\t%s\n", $2, 0, $7 }'
+        return
+    fi
+    key="${word%%=*}"
+    printf '__argc_prefix=%s=\n__argc_filter=%s\n' "$key" "${word#*=}"
+    _setting "$key" || return 0
+    if [[ -n $CHOICES ]]; then
+        awk -v RS='|' -v now="$VALUE" '{ sub(/\n$/, ""); print $0 ($0 == now ? "\tcurrent" : "") }' <<<"$CHOICES"
+    elif [[ $SOURCE != unset ]]; then
+        printf '%s\tcurrent, from %s\n' "$VALUE" "$SOURCE"
+    fi
+}
+
+# --- data --------------------------------------------------------------------
+
+# module, key, value, source, default, choices (a|b), description: one line per declared setting.
+_settings() {
+    local name layer path by key default choices about fn value source file
+    local -A stored=()
+    for layer in system config local; do
+        skogai_config_file "$layer"
+        file="$REPLY"
+        while IFS= read -r value; do stored["${value%%=*}"]="$layer"$'\t'"${value#*=}"; done < <(skogai_config_read "$file")
+    done
+    while IFS=$'\t' read -r name layer path by; do
+        [[ -z $by ]] && skogai_is_argc "$path" || continue
+        while IFS=$'\x1f' read -r key default choices fn about; do
+            [[ -z $fn ]] || choices="$(bash "$path" ___internal___ "$fn" skogai 2>/dev/null | cut -f1 | tr -d '\0' | paste -sd '|')"
+            if [[ -n ${stored[$key]:-} ]]; then
+                source="${stored[$key]%%$'\t'*}" value="${stored[$key]#*$'\t'}"
+            elif [[ -n $default ]]; then
+                source=default value="$default"
+            else source=unset value=""; fi
+            # The launcher exports config layers, so a variable that matches its layer is not an override.
+            [[ ! -v $key || ${!key} == "$value" ]] || source=env value="${!key}"
+            printf '%s\t%s\t%s\t%s\t%s\t%s\t%s\n' "$name" "$key" "$value" "$source" "$default" "$choices" "$about"
+        done < <(argc --argc-export "$path" 2>/dev/null | jq -r '
+            [.. | objects | .envs? // empty | .[] | select(.inherited | not)] | unique_by(.id)[]
+            | select(.id | test("^SKOGAI_[A-Z0-9]+_[A-Z0-9_]+$")) | select(.id | test("^SKOGAI_(LOCAL|CONFIG|STATE|SYSTEM)_DIR$") | not)
+            | [.id, (if .default.type == "Value" then .default.value else "" end),
+               (if .choice.type == "Values" then (.choice.data | join("|")) else "" end),
+               (if .choice.type == "Fn" and .choice.data[1] then .choice.data[0] else "" end), (.describe | split("\n")[0])] | join("\u001f")')
+    done < <(skogai_modules)
+}
+
+# Look one setting up: sets VALUE, SOURCE and CHOICES.
+_setting() {
+    local row
+    row="$(_settings | awk -F '\t' -v key="$1" '$2 == key { print; exit }')"
+    [[ -n $row ]] || return 1
+    IFS=$'\x1f' read -r _ _ VALUE SOURCE _ CHOICES _ <<<"${row//$'\t'/$'\x1f'}"
+}
+
+eval "$(argc --argc-eval "$0" "$@")"
