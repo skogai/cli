@@ -6,6 +6,13 @@ Entries before 0.2.0 were reconstructed from git history.
 
 ## [Unreleased]
 
+## [0.5.2] - 2026-12-13
+
+### Changed
+
+- The agent skill says how to write an extension's spec: copy the `skogai-greet.usage.kdl` sidecar, set `effect`, check with `skogai doctor`.
+- Docs brought up to date: releases from a cloud session go straight to master, plugins are part of the architecture and feature map, and the spec in `src/cli/spec.rs` is named as the one source.
+
 ## [0.5.1] - 2026-12-13
 
 ### Fixed
@@ -129,7 +136,8 @@ The `skogai` binary, usage spec, man page and skill are unchanged from 0.1.3. Th
 
 - First release: the `skogai` CLI scaffold with its usage spec, and the signed packslip release workflow.
 
-[Unreleased]: https://github.com/skogai/cli/compare/v0.5.1...HEAD
+[Unreleased]: https://github.com/skogai/cli/compare/v0.5.2...HEAD
+[0.5.2]: https://github.com/skogai/cli/compare/v0.5.1...v0.5.2
 [0.5.1]: https://github.com/skogai/cli/compare/v0.5.0...v0.5.1
 [0.5.0]: https://github.com/skogai/cli/compare/v0.4.1...v0.5.0
 [0.4.1]: https://github.com/skogai/cli/compare/v0.4.0...v0.4.1

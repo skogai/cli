@@ -6,7 +6,7 @@ State as of 2026-12-13, crate version `0.5.0`.
 
 ## What skogai is
 
-One binary that humans and agents use the same way. mise installs it from signed GitHub releases through the `packslip:` backend. Its clap definition is the one source for `--help` and for the [usage](https://usage.jdx.dev) spec that the binary prints itself, and mise builds the man page and shell completions from that spec. Built-ins are deliberately few. Until `doctor --fix`, they are all read-only (DECISIONS.md 2026-12-11). Everything else is an external `skogai-<name>` executable that skogai finds, describes and runs.
+One binary that humans and agents use the same way. mise installs it from signed GitHub releases through the `packslip:` backend. Its clap definition plus `src/cli/spec.rs` make the [usage](https://usage.jdx.dev) spec that the binary prints itself, and that spec is the one source for the man page, completions, `reference.md`, the README and skill tables, and what agents read (`usage mcp`). Built-ins are deliberately few. Until `doctor --fix`, they are all read-only (DECISIONS.md 2026-12-11). Everything else is an external `skogai-<name>` executable that skogai finds, describes and runs.
 
 ## Feature map
 
@@ -33,13 +33,14 @@ One binary that humans and agents use the same way. mise installs it from signed
 | Release | `mise run bump [patch\|minor\|major\|X.Y.Z] [--no-push]` | Done; pushes commit and tag by default. Since #13, `tag-release.yml` tags a merged version bump, so cloud sessions only need to merge | `mise.toml` |
 | Release | `scripts/install.sh [--claude]`: install or update from a release without mise, sha256 checked against the packslip manifest; `--claude` adds the skill for Claude Code cloud containers | Done; no Sigstore signature check (mise does that) | `scripts/install.sh` |
 | Release | Agent skill `skills/skogai` shipped as a packslip resource | Done; its command table is generated | `skills/skogai/SKILL.md` |
+| Plugins | Claude Code marketplace in this repo (`.claude-plugin/marketplace.json`); `plugins/skogai-events` logs sessions and publishes one run per session to `run.jsonl` | Done as a bash prototype; `skogai plugin path` (so plugins follow the installed version) is not built | `plugins/` |
 | Infra | `fs::atomic_write` (temp file + rename, keeps the file mode, skips identical content) | Built and tested, used by nothing yet. It is groundwork for write commands | `src/fs.rs` |
 
 ## What has to keep working
 
 These are load-bearing. A 2.0 can add to them but should not break them without a decision in `DECISIONS.md`.
 
-1. **One definition is the source of truth.** The clap definition in `src/cli/` drives `--help` directly and seeds `build_usage_spec()`, which drives the man page, completions and agent discovery. Nothing is written by hand. Metadata added only in `src/cli/spec.rs` (`effect`, exit codes, examples) does not show up in `--help`.
+1. **One definition is the source of truth.** The clap definition in `src/cli/` drives `--help` directly and seeds `build_usage_spec()` in `src/cli/spec.rs`, which drives the man page, completions, the generated docs and agent discovery. Nothing is written by hand. Metadata added only in `src/cli/spec.rs` (`effect`, exit codes, examples) does not show up in `--help`.
 2. **Signed release identity.** `release.yml` keeps its name, and builds stay pure Rust, so `cross` needs no custom images and installed hubs keep upgrading.
 3. **The stream and exit contract.** Agents parse stdout and branch on exit codes. "Rejection is a value": a check verdict exits 0 unless `--strict`.
 4. **Externals stay out of the signed spec.** They reach completion only through the `mount`, so adding an extension never needs a release.
@@ -47,7 +48,7 @@ These are load-bearing. A 2.0 can add to them but should not break them without 
 
 ## Known issues and gaps
 
-Each of these was checked against `master` on 2026-12-06.
+Each of these was checked against `master` on 2026-12-06 and updated on 2026-12-13.
 
 1. **Fixed in 0.3.2: the hub was found wrongly inside the vendored submodule.** Hub detection took the nearest ancestor with any `.skogai/` directory. This repo has its own `.skogai/commands/`, so inside `$hub/.skogai/src/cli`, `SKOGAI` resolved to the submodule and doctor skipped the hub's mise checks (seen with v0.3.1 on the hub). Detection now looks for the hub marker `.skogai/config/mise.toml` first.
 2. **Global flags don't reach externals.** `skogai --json demo` runs the demo in text mode. `--json`, `-q`, `-v` and `--color` are consumed by skogai and not passed on, for example as `SKOGAI_JSON=1`.
@@ -56,16 +57,18 @@ Each of these was checked against `master` on 2026-12-06.
 5. **`log` ignores `--json`.** It always prints JSONL, and its read errors exit `2` where the contract says IO is `4`. The run-log contract may intend this; it needs a decision.
 6. **Fixed in 0.5.0: doctor's one-line help was stale.** There is one copy now.
 7. **Fixed in 0.5.0: completion was slow with many bare extensions.** They are asked in parallel, so the worst case is one 2s timeout per TAB. There is no cache.
-8. **Release housekeeping.** A leftover empty draft release named `v0.1.2` sits next to the real one.
+8. **Release housekeeping.** A leftover empty draft release named `v0.1.2` sits next to the real one. Deleting it needs the owner (a cloud session is not allowed to).
 9. **Fixed in 0.5.0: the skill and README were hand-kept copies** of the command list. Both tables are generated.
 
 ## 2.0 candidates
 
-This is a proposal for discussion, grouped by the hub milestones, in roadmap order. The commands other repos plan for `skogai` are collected in [ROADMAP.md](ROADMAP.md).
+This is a proposal for discussion, grouped by the hub milestones, in roadmap order. It predates the end-vision conversation of 2026-12-13 and will be rewritten from it. The commands other repos plan for `skogai` are collected in [ROADMAP.md](ROADMAP.md).
 
 **Before 2.0, small fixes:** deleting the `v0.1.2` draft.
 
-**Agent mail (next milestone, 6 open issues):**
+**Next: `doctor --fix`** (DECISIONS.md 2026-12-11), see ROADMAP.md.
+
+**Agent mail (parked 2026-12-11, 6 open issues):**
 - Identity in `skogai env` and a doctor warning when `SKOGAI_AGENT` is unset (hub #1).
 - `skogai-mail` as an external first (`inbox`, `read`, `send`, `reply`), promoted to a built-in later (hub #3). It needs `AGENTMAIL_TOKEN` granted per command through `mise x --secrets` (hub #2).
 

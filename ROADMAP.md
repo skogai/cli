@@ -32,7 +32,7 @@ From FEATURES.md, "Known issues" and "2.0 candidates". These fixes are needed be
 
 - [x] Require a hub marker (`.skogai/config/mise.toml`) when the hub is detected (FEATURES.md issue 1). Fixed in 0.3.2.
 - [x] Fix the stale doctor one-line help (issue 6). Fixed in 0.5.0.
-- [ ] Finish release housekeeping (issue 8). All that is left is the empty `v0.1.2` draft release. As of 2026-12-11, `v0.2.1`, `v0.3.0` and `v0.3.1` are published, and CI tags releases (#13 merged).
+- [ ] Finish release housekeeping (issue 8). All that is left is the empty `v0.1.2` draft release, which the owner has to delete. Every version from `v0.2.1` to `v0.5.0` is published, and CI tags releases.
 - [ ] Pass `--json`, `-q`, `-v` and `--color` to externals as `SKOGAI_JSON=1` etc. (issue 2). Every external below depends on it.
 - [ ] Print errors as structured JSON on stderr when `--json` is set (issue 3).
 
