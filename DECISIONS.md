@@ -91,3 +91,9 @@ Owner chose this after comparing both engines on the same CLI (`.skogai/docs/usa
 - An extension written in bash is an argc script. Its tags are its manifest (commands, settings, tools, `effect`), and it reaches the binary through a generated `skogai-<name>.usage.kdl` sidecar (`skogai module kdl --write`), so it completes and is described like any other extension.
 - An extension in another language uses its own parser and ships a usage spec.
 - `argc/` stays an unshipped prototype. Its module ideas (manifest, `module new/check`, `skogai config` with `SKOGAI_<MODULE>_<KEY>` settings, addressable layers) are candidates for the Rust binary, each decided on its own.
+
+## 2026-12-14 Plugins are found beside the binary
+
+- `skogai plugin path <name>` looks in `plugins/` beside the real executable (release archive, mise), then in `<prefix>/share/skogai/plugins` (`scripts/install.sh`), and in a debug build in the checkout. There is no setting for it: a plugin from another version is what this is there to prevent.
+- The marketplace's `command` source uses Claude Code's default `copy` mode, so `mise up` may delete the old version while a session still runs.
+- Claude Code shows the command and waits for a person to accept it at install. skogai never accepts it for them, so doctor names the marketplace command but nothing installs plugins by itself.

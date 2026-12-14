@@ -5,7 +5,7 @@
   "plugins": [
     {
       "name": "skogai-events",
-      "source": "./plugins/skogai-events",
+      "source": { "source": "command", "command": "skogai plugin path skogai-events" },
       "description": "Logs every Claude Code hook event to the worktree's .skogai/logs/event.jsonl and publishes each session to the SkogAI hub (skogai log)."
     }
   ]

@@ -39,11 +39,13 @@ fn isolated_cmd(cwd: &Path, home: &Path) -> Command {
         .env_remove("SKOGAI_COMMANDS")
         .env_remove("SKOGAI_LOG")
         .env_remove("SKOGAI_JSON")
+        .env_remove("SKOGAI_AGENT")
         .env_remove("NO_COLOR")
         .env_remove("MISE_SHELL")
         .env_remove("__MISE_SESSION")
         .env_remove("__MISE_DIFF")
         .env_remove("CLAUDECODE")
+        .env_remove("CLAUDE_CONFIG_DIR")
         .env_remove("SHELL");
     cmd
 }
@@ -1180,4 +1182,105 @@ fn doctor_fails_on_uninitialised_submodule() {
         check["detail"].as_str().unwrap().contains("src/dep"),
         "{check}"
     );
+}
+
+#[test]
+fn plugin_path_prints_one_absolute_directory() {
+    let tmp = tempdir().unwrap();
+    let out = isolated_cmd(tmp.path(), tmp.path())
+        .args(["plugin", "path", "skogai-events"])
+        .output()
+        .unwrap();
+    assert_eq!(out.status.code(), Some(0), "stderr: {}", stderr_str(&out));
+    let stdout = stdout_str(&out);
+    assert_eq!(stdout.lines().count(), 1);
+    let dir = Path::new(stdout.trim_end());
+    assert!(dir.is_absolute());
+    assert!(dir.join(".claude-plugin/plugin.json").is_file());
+
+    let out = isolated_cmd(tmp.path(), tmp.path())
+        .args(["plugin", "path", "nope"])
+        .output()
+        .unwrap();
+    assert_eq!(out.status.code(), Some(2));
+    assert!(out.stdout.is_empty());
+    assert!(stderr_str(&out).contains("skogai-events"));
+}
+
+/// The marketplace names plugins, and this binary has to find each one.
+#[test]
+fn marketplace_commands_resolve() {
+    let root = Path::new(env!("CARGO_MANIFEST_DIR"));
+    let text = fs::read_to_string(root.join(".claude-plugin/marketplace.json")).unwrap();
+    let marketplace: Value = serde_json::from_str(&text).unwrap();
+    assert_eq!(marketplace["name"], "skogai");
+    for plugin in marketplace["plugins"].as_array().unwrap() {
+        let name = plugin["name"].as_str().unwrap();
+        let command = plugin["source"]["command"].as_str().unwrap();
+        assert_eq!(command, format!("skogai plugin path {name}"));
+        let out = isolated_cmd(root, root)
+            .args(command.split(' ').skip(1))
+            .output()
+            .unwrap();
+        assert_eq!(out.status.code(), Some(0), "{command}");
+    }
+}
+
+#[test]
+fn env_and_doctor_show_agent_and_repo() {
+    let tmp = tempdir().unwrap();
+    let repo = tmp.path().join("Checkout");
+    fs::create_dir_all(repo.join("src")).unwrap();
+    let git = |args: &[&str]| {
+        let status = Command::new("git")
+            .arg("-C")
+            .arg(&repo)
+            .args(args)
+            .status()
+            .unwrap();
+        assert!(status.success());
+    };
+    let value = |sub: &str, list: &str, key: &str, agent: Option<&str>| {
+        let mut cmd = isolated_cmd(&repo.join("src"), tmp.path());
+        if let Some(agent) = agent {
+            cmd.env("SKOGAI_AGENT", agent);
+        }
+        let out = cmd.args([sub, "--json"]).output().unwrap();
+        let report: Value = serde_json::from_slice(&out.stdout).unwrap();
+        report[list]
+            .as_array()
+            .unwrap()
+            .iter()
+            .find(|e| e["key"] == key || e["name"] == key)
+            .unwrap()
+            .clone()
+    };
+
+    git(&["init", "-q"]);
+    // Without a remote, the directory name.
+    assert_eq!(value("env", "entries", "repo", None)["value"], "checkout");
+    git(&[
+        "remote",
+        "add",
+        "origin",
+        "git@github.com:skogai/AgentMail.git",
+    ]);
+    let agent = Some("skogix");
+    assert_eq!(
+        value("env", "entries", "SKOGAI_AGENT", agent)["value"],
+        "skogix"
+    );
+    assert_eq!(value("env", "entries", "repo", agent)["value"], "agentmail");
+    assert_eq!(
+        value("doctor", "checks", "agent", agent)["detail"],
+        "skogix"
+    );
+    assert_eq!(
+        value("doctor", "checks", "repo", agent)["detail"],
+        "agentmail"
+    );
+
+    let unset = value("doctor", "checks", "agent", None);
+    assert_eq!(unset["status"], "warn");
+    assert_eq!(unset["required"], false);
 }

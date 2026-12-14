@@ -71,10 +71,12 @@ jobs:
       - name: Install Rust target
         if: ${{ matrix.target != 'universal-apple-darwin' }}
         run: rustup target add ${{ matrix.target }}
-      # Uploads skogai-<target>.tar.gz (.zip on Windows) to the release.
+      # Uploads skogai-<target>.tar.gz (.zip on Windows) to the release. plugins/ sits
+      # beside the binary, where `skogai plugin path` looks for it.
       - uses: taiki-e/upload-rust-binary-action@f0d45ae91ee7b8ee928de7a9d04d893a08bcbec6 # v1
         with:
           bin: skogai
+          include: plugins
           token: ${{ secrets.GITHUB_TOKEN }}
           target: ${{ matrix.target }}
           build-tool: ${{ matrix.build-tool }}

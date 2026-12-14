@@ -6,6 +6,18 @@ Entries before 0.2.0 were reconstructed from git history.
 
 ## [Unreleased]
 
+## [0.6.0] - 2026-12-14
+
+### Added
+
+- `skogai plugin path <name>` prints the directory of a Claude Code plugin that ships with this binary. Release archives now hold `plugins/` beside the binary, and `scripts/install.sh` installs them into `<prefix>/share/skogai/plugins` (hub #19).
+- `skogai env` shows the active agent (`SKOGAI_AGENT`) and the current repo, named after its `origin` remote or else its directory. `skogai doctor` shows both and warns when `SKOGAI_AGENT` is unset (hub #1).
+- `skogai doctor` warns when Claude Code is installed but does not know the skogai plugin marketplace.
+
+### Changed
+
+- The marketplace entry for skogai-events runs `skogai plugin path skogai-events`, so the plugin follows the installed skogai. It needs skogai 0.6.0 or later on PATH, and Claude Code asks once to accept the command. Someone who installed it before this has to install it again: `claude plugin install skogai-events@skogai`.
+
 ## [0.5.4] - 2026-12-14
 
 ### Changed

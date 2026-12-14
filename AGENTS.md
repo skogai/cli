@@ -18,7 +18,7 @@
 ## Claude Code Plugins
 
 - `plugins/<name>/` holds Claude Code plugins that ship with the CLI; `.claude-plugin/marketplace.json` at the root makes the repo their marketplace (`/plugin marketplace add skogai/cli`). Each plugin has its own `CLAUDE.md` and tests; CI runs them.
-- A plugin change still bumps `Cargo.toml` (every change is a release) and its own `plugin.json` `version`, which is what makes installed copies update.
+- A plugin change still bumps `Cargo.toml` (every change is a release) and its own `plugin.json` `version`. The marketplace entry runs `skogai plugin path <name>`, so installed copies update when `skogai` does; release archives carry `plugins/` beside the binary.
 
 ## CLI & Exit Code Contract
 

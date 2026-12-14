@@ -26,7 +26,10 @@ release() {
   mkdir -p "$dir" "$work/build" "$work/mirror/raw/v$1/skills/skogai"
   printf '#!/bin/sh\n[ "${1:-}" = --version ] && echo "skogai %s"\nexit 0\n' "$1" >"$work/build/skogai"
   chmod 755 "$work/build/skogai"
-  tar -czf "$dir/$asset" -C "$work/build" skogai
+  mkdir -p "$work/build/plugins/demo"
+  echo "$1" >"$work/build/plugins/demo/version"
+  [ "$1" = 1.0.0 ] && echo old >"$work/build/plugins/demo/removed-later" || rm -f "$work/build/plugins/demo/removed-later"
+  tar -czf "$dir/$asset" -C "$work/build" skogai plugins
   digest="$(sha "$dir/$asset")"
   [ "${2:-}" = bad ] && digest="0000000000000000000000000000000000000000000000000000000000000000"
   statement="{\"_type\":\"https://in-toto.io/Statement/v1\",\"subject\":[{\"name\":\"other.tar.gz\",\"digest\":{\"sha256\":\"1111\"}},{\"name\":\"$asset\",\"digest\":{\"sha256\":\"$digest\",\"sha512\":\"22\"}}]}"
@@ -46,6 +49,7 @@ release 1.0.0
 run --version 1.0.0 || { cat "$work/log" >&2; fail "fresh install"; }
 [ "$("$prefix/bin/skogai" --version)" = "skogai 1.0.0" ] || fail "installed binary reports the wrong version"
 [ -f "$prefix/share/man/man1/skogai.1" ] || fail "man page not installed"
+[ "$(cat "$prefix/share/skogai/plugins/demo/version")" = 1.0.0 ] || fail "plugins not installed"
 ls -a "$prefix/bin" | grep -q '^\.skogai\.' && fail "temp file left in bin dir"
 
 run --version 1.0.0 || fail "same-version rerun"
@@ -62,6 +66,8 @@ grep -q "sha256 mismatch" "$work/log" || fail "mismatch not reported: $(cat "$wo
 release 3.0.0
 run --version 3.0.0 || fail "update"
 [ "$("$prefix/bin/skogai" --version)" = "skogai 3.0.0" ] || fail "update did not replace the binary"
+[ "$(cat "$prefix/share/skogai/plugins/demo/version")" = 3.0.0 ] || fail "update did not replace the plugins"
+[ ! -e "$prefix/share/skogai/plugins/demo/removed-later" ] || fail "update kept a file the new plugins do not have"
 
 set +e; sh "$script" --bogus 2>/dev/null; rc=$?; set -e
 [ "$rc" = 2 ] || fail "unknown option exited $rc, expected 2"

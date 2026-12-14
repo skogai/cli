@@ -47,7 +47,25 @@ pub fn build_report(ctx: &SkogaiContext, output: &Output) -> EnvReport {
         ValueSource::Default
     };
 
+    let agent_source = if ctx.agent.is_some() {
+        ValueSource::Env
+    } else {
+        ValueSource::Default
+    };
+
     let entries = vec![
+        EnvEntry {
+            key: "SKOGAI_AGENT".to_string(),
+            value: ctx.agent.clone(),
+            source: agent_source,
+            exists: None,
+        },
+        EnvEntry {
+            key: "repo".to_string(),
+            value: ctx.repo_name(),
+            source: ValueSource::Default,
+            exists: None,
+        },
         EnvEntry {
             key: "SKOGAI".to_string(),
             value: ctx.hub_dir.as_ref().map(|p| p.path.display().to_string()),
