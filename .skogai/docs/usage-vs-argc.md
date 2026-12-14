@@ -76,4 +76,4 @@ Each was hit while building the argc edition. `skogai module check` reports the 
 | An extension written in bash | argc, with a generated sidecar | Parsing, validation and completion from a few comments |
 | An extension in another language | Its own parser and a usage spec | argc would only wrap it |
 
-This is a recommendation. [DECISIONS.md](../../DECISIONS.md) ("Prototypes are rebuilt in Rust") is what applies until the owner changes it.
+The owner adopted this split on 2026-12-14 ([DECISIONS.md](../../DECISIONS.md), "argc for bash extensions").

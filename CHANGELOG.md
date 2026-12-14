@@ -6,6 +6,12 @@ Entries before 0.2.0 were reconstructed from git history.
 
 ## [Unreleased]
 
+## [0.5.4] - 2026-12-14
+
+### Changed
+
+- DECISIONS.md: bash extensions are argc scripts that reach `skogai` through a generated usage sidecar; the binary stays on clap and usage.
+
 ## [0.5.3] - 2026-12-14
 
 ### Added
@@ -148,7 +154,8 @@ The `skogai` binary, usage spec, man page and skill are unchanged from 0.1.3. Th
 
 - First release: the `skogai` CLI scaffold with its usage spec, and the signed packslip release workflow.
 
-[Unreleased]: https://github.com/skogai/cli/compare/v0.5.3...HEAD
+[Unreleased]: https://github.com/skogai/cli/compare/v0.5.4...HEAD
+[0.5.4]: https://github.com/skogai/cli/compare/v0.5.3...v0.5.4
 [0.5.3]: https://github.com/skogai/cli/compare/v0.5.2...v0.5.3
 [0.5.2]: https://github.com/skogai/cli/compare/v0.5.1...v0.5.2
 [0.5.1]: https://github.com/skogai/cli/compare/v0.5.0...v0.5.1

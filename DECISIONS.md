@@ -65,6 +65,8 @@ Answer to ROADMAP open question 1: "No need for --apply for normal commands." A 
 
 Answer to ROADMAP open question 3: "rebuild everything into rust with mise+usage+etc". The bash/argc prototypes in `skogai2/*` (`skogai-config`, runner modules, core) are design input, not code to adopt. Each one is rebuilt in Rust on the same stack as this binary: clap, `usage-lib`, installed through mise. Whether a rebuilt command is a built-in or a separate `skogai-<name>` binary is decided per command.
 
+2026-12-14: narrowed by "argc for bash extensions". Rebuilding in Rust applies to the `skogai` binary and its built-ins; an extension may stay bash when it is an argc script.
+
 ## 2026-12-11 Built-ins may write; `doctor --fix` is next
 
 - The "few and read-only" rule for built-ins changes to: built-ins are few, and a built-in that writes declares `effect=write` (or `destructive`) in `build_usage_spec()` and follows "Write commands write when run". The first one is `skogai doctor --fix` (see "Installs and updates stay outside the binary"), so `skogai` can set up and manage its own hub.
@@ -80,3 +82,12 @@ Owner: "move out to skogai/cli and since the cli and mise already install skills
 - The released spec uses only what usage 6.12.1 parses, the usage-lib in the hub's minimum mise. Newer nodes (`env`, 7.5) go only into documents skogai renders itself.
 - Not used, on purpose: `unknown_env` (extensions own `SKOGAI_*` variables too, and it would refuse them), `config` (skogai has no config file yet; this is where `skogai config` should start), `external_subcommand` next to the mount (it would accept any word; the mount knows the real commands), `usage generate sdk` (nothing calls skogai from TypeScript or Python; the outputs are declared, so it works the day something does).
 - clap keeps parsing and rendering built-in `--help`. Extensions have no clap definition, so `skogai help <extension>` is rendered by usage-lib.
+
+## 2026-12-14 argc for bash extensions
+
+Owner chose this after comparing both engines on the same CLI (`.skogai/docs/usage-vs-argc.md`, `argc/`):
+
+- The `skogai` binary stays on clap and `usage-lib`: one definition, effects, output schemas, exit codes, generated docs, a signed release.
+- An extension written in bash is an argc script. Its tags are its manifest (commands, settings, tools, `effect`), and it reaches the binary through a generated `skogai-<name>.usage.kdl` sidecar (`skogai module kdl --write`), so it completes and is described like any other extension.
+- An extension in another language uses its own parser and ships a usage spec.
+- `argc/` stays an unshipped prototype. Its module ideas (manifest, `module new/check`, `skogai config` with `SKOGAI_<MODULE>_<KEY>` settings, addressable layers) are candidates for the Rust binary, each decided on its own.
