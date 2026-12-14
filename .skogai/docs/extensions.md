@@ -36,7 +36,7 @@ All extensions are asked at once, so the slowest one sets the wait. The resolved
 
 **Effect.** `commands --json` reports the worst effect in the extension's command tree, flags included, and leaves it out if any command in the tree says nothing. usage has no command-wide `effect` for a `#USAGE` script, so such an extension is always unknown; use a sidecar when agents should be able to run it without asking.
 
-**Completers.** Top-level `complete` nodes of the mounting spec don't reach a mounted command. Put `complete` inside the `arg`. `skogai __complete runs --module <m>`, `outcomes`, `modules` and `commands` are there to be used from an extension's spec; `plugins/skogai-events/cli/skogai-events.usage.kdl` does.
+**Completers.** Top-level `complete` nodes of the mounting spec don't reach a mounted command. Put `complete` inside the `arg`. `skogai __complete runs --module <m>`, `outcomes`, `modules` and `commands` are there to be used from an extension's spec.
 
 ## Templates are fixtures
 

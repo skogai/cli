@@ -6,6 +6,22 @@ Entries before 0.2.0 were reconstructed from git history.
 
 ## [Unreleased]
 
+## [0.7.0] - 2026-12-14
+
+### Added
+
+- `skogai events hook|publish|expand` are built in. The skogai-events plugin's hooks run `skogai events hook <Event>` instead of bash and jq, which takes about 3 ms per event instead of 26 (hub #20). The log, the journal and the run log keep their format.
+- skogai-events logs `Interrupt` and `PreSkillShellCommand`.
+
+### Changed
+
+- `skogai events expand` accepts the full ID of a session that was published more than once.
+- A git step or journal commit that fails is named in the log row instead of failing the hook, and the event is always logged.
+
+### Removed
+
+- The bash `skogai-events` extension and the plugin's `scripts/`. The plugin now needs skogai 0.7.0 or later on PATH.
+
 ## [0.6.0] - 2026-12-14
 
 ### Added
@@ -166,7 +182,8 @@ The `skogai` binary, usage spec, man page and skill are unchanged from 0.1.3. Th
 
 - First release: the `skogai` CLI scaffold with its usage spec, and the signed packslip release workflow.
 
-[Unreleased]: https://github.com/skogai/cli/compare/v0.6.0...HEAD
+[Unreleased]: https://github.com/skogai/cli/compare/v0.7.0...HEAD
+[0.7.0]: https://github.com/skogai/cli/compare/v0.6.0...v0.7.0
 [0.6.0]: https://github.com/skogai/cli/compare/v0.5.4...v0.6.0
 [0.5.4]: https://github.com/skogai/cli/compare/v0.5.3...v0.5.4
 [0.5.3]: https://github.com/skogai/cli/compare/v0.5.2...v0.5.3

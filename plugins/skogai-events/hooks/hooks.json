@@ -8,7 +8,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "\"${CLAUDE_PLUGIN_ROOT}/scripts/events/ConfigChange.sh\""
+            "command": "skogai events hook ConfigChange || exit 1"
           }
         ]
       }
@@ -18,7 +18,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "\"${CLAUDE_PLUGIN_ROOT}/scripts/events/CwdChanged.sh\""
+            "command": "skogai events hook CwdChanged || exit 1"
           }
         ]
       }
@@ -28,7 +28,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "\"${CLAUDE_PLUGIN_ROOT}/scripts/events/DirectoryAdded.sh\""
+            "command": "skogai events hook DirectoryAdded || exit 1"
           }
         ]
       }
@@ -38,7 +38,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "\"${CLAUDE_PLUGIN_ROOT}/scripts/events/Elicitation.sh\""
+            "command": "skogai events hook Elicitation || exit 1"
           }
         ]
       }
@@ -48,7 +48,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "\"${CLAUDE_PLUGIN_ROOT}/scripts/events/ElicitationResult.sh\""
+            "command": "skogai events hook ElicitationResult || exit 1"
           }
         ]
       }
@@ -59,7 +59,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "\"${CLAUDE_PLUGIN_ROOT}/scripts/events/FileChanged.sh\""
+            "command": "skogai events hook FileChanged || exit 1"
           }
         ]
       }
@@ -69,7 +69,17 @@
         "hooks": [
           {
             "type": "command",
-            "command": "\"${CLAUDE_PLUGIN_ROOT}/scripts/events/InstructionsLoaded.sh\""
+            "command": "skogai events hook InstructionsLoaded || exit 1"
+          }
+        ]
+      }
+    ],
+    "Interrupt": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "skogai events hook Interrupt || exit 1"
           }
         ]
       }
@@ -79,7 +89,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "\"${CLAUDE_PLUGIN_ROOT}/scripts/events/MessageDisplay.sh\"",
+            "command": "skogai events hook MessageDisplay || exit 1",
             "async": true
           }
         ]
@@ -90,7 +100,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "\"${CLAUDE_PLUGIN_ROOT}/scripts/events/Notification.sh\""
+            "command": "skogai events hook Notification || exit 1"
           }
         ]
       }
@@ -100,7 +110,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "\"${CLAUDE_PLUGIN_ROOT}/scripts/events/PermissionDenied.sh\""
+            "command": "skogai events hook PermissionDenied || exit 1"
           }
         ]
       }
@@ -110,7 +120,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "\"${CLAUDE_PLUGIN_ROOT}/scripts/events/PermissionRequest.sh\""
+            "command": "skogai events hook PermissionRequest || exit 1"
           }
         ]
       }
@@ -120,7 +130,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "\"${CLAUDE_PLUGIN_ROOT}/scripts/events/PostCompact.sh\""
+            "command": "skogai events hook PostCompact || exit 1"
           }
         ]
       }
@@ -130,7 +140,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "\"${CLAUDE_PLUGIN_ROOT}/scripts/events/PostModelSwitch.sh\""
+            "command": "skogai events hook PostModelSwitch || exit 1"
           }
         ]
       }
@@ -140,7 +150,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "\"${CLAUDE_PLUGIN_ROOT}/scripts/events/PostToolBatch.sh\""
+            "command": "skogai events hook PostToolBatch || exit 1"
           }
         ]
       }
@@ -150,7 +160,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "\"${CLAUDE_PLUGIN_ROOT}/scripts/events/PostToolUse.sh\""
+            "command": "skogai events hook PostToolUse || exit 1"
           }
         ]
       }
@@ -160,7 +170,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "\"${CLAUDE_PLUGIN_ROOT}/scripts/events/PostToolUseFailure.sh\""
+            "command": "skogai events hook PostToolUseFailure || exit 1"
           }
         ]
       }
@@ -170,7 +180,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "\"${CLAUDE_PLUGIN_ROOT}/scripts/events/PreCompact.sh\""
+            "command": "skogai events hook PreCompact || exit 1"
           }
         ]
       }
@@ -180,7 +190,17 @@
         "hooks": [
           {
             "type": "command",
-            "command": "\"${CLAUDE_PLUGIN_ROOT}/scripts/events/PreModelSwitch.sh\""
+            "command": "skogai events hook PreModelSwitch || exit 1"
+          }
+        ]
+      }
+    ],
+    "PreSkillShellCommand": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "skogai events hook PreSkillShellCommand || exit 1"
           }
         ]
       }
@@ -190,7 +210,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "\"${CLAUDE_PLUGIN_ROOT}/scripts/events/PreToolUse.sh\""
+            "command": "skogai events hook PreToolUse || exit 1"
           }
         ]
       }
@@ -200,7 +220,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "\"${CLAUDE_PLUGIN_ROOT}/scripts/events/SessionEnd.sh\""
+            "command": "skogai events hook SessionEnd || exit 1"
           }
         ]
       }
@@ -210,7 +230,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "\"${CLAUDE_PLUGIN_ROOT}/scripts/events/SessionStart.sh\""
+            "command": "skogai events hook SessionStart || exit 1"
           }
         ]
       }
@@ -220,7 +240,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "\"${CLAUDE_PLUGIN_ROOT}/scripts/events/Setup.sh\""
+            "command": "skogai events hook Setup || exit 1"
           }
         ]
       }
@@ -230,7 +250,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "\"${CLAUDE_PLUGIN_ROOT}/scripts/events/Stop.sh\""
+            "command": "skogai events hook Stop || exit 1"
           }
         ]
       }
@@ -240,7 +260,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "\"${CLAUDE_PLUGIN_ROOT}/scripts/events/StopFailure.sh\""
+            "command": "skogai events hook StopFailure || exit 1"
           }
         ]
       }
@@ -250,7 +270,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "\"${CLAUDE_PLUGIN_ROOT}/scripts/events/SubagentStart.sh\""
+            "command": "skogai events hook SubagentStart || exit 1"
           }
         ]
       }
@@ -260,7 +280,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "\"${CLAUDE_PLUGIN_ROOT}/scripts/events/SubagentStop.sh\""
+            "command": "skogai events hook SubagentStop || exit 1"
           }
         ]
       }
@@ -270,7 +290,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "\"${CLAUDE_PLUGIN_ROOT}/scripts/events/TaskCompleted.sh\""
+            "command": "skogai events hook TaskCompleted || exit 1"
           }
         ]
       }
@@ -280,7 +300,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "\"${CLAUDE_PLUGIN_ROOT}/scripts/events/TaskCreated.sh\""
+            "command": "skogai events hook TaskCreated || exit 1"
           }
         ]
       }
@@ -290,7 +310,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "\"${CLAUDE_PLUGIN_ROOT}/scripts/events/TeammateIdle.sh\""
+            "command": "skogai events hook TeammateIdle || exit 1"
           }
         ]
       }
@@ -300,7 +320,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "\"${CLAUDE_PLUGIN_ROOT}/scripts/events/UserPromptExpansion.sh\""
+            "command": "skogai events hook UserPromptExpansion || exit 1"
           }
         ]
       }
@@ -310,7 +330,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "\"${CLAUDE_PLUGIN_ROOT}/scripts/events/UserPromptSubmit.sh\""
+            "command": "skogai events hook UserPromptSubmit || exit 1"
           }
         ]
       }

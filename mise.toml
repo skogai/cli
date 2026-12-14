@@ -31,9 +31,13 @@ run = "sh scripts/test-install.sh"
 description = "Parse the spec with the oldest usage-lib skogai supports (the one in the hub's minimum mise)"
 run = "cargo run --quiet -- usage | cargo run --quiet --locked --manifest-path tests/spec-floor/Cargo.toml"
 
+[tasks."test:plugin"]
+description = "Test the skogai-events plugin's hook commands with the debug build"
+run = 'dir=$(dirname "$(cargo build --quiet --message-format=json | jq -r "select(.executable != null) | .executable" | tail -1)") && PATH="$dir:$PATH" plugins/skogai-events/tests/run.sh'
+
 [tasks.check]
 description = "Run lint and test suite"
-depends = ["lint", "test", "test:install", "test:spec-floor"]
+depends = ["lint", "test", "test:install", "test:plugin", "test:spec-floor"]
 
 [tasks."argc:check"]
 description = "Lint and test the argc edition in argc/ (needs argc, jq, bats, shellcheck, shfmt)"

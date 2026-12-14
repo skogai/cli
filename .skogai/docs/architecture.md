@@ -26,8 +26,8 @@ skogai/skogai (hub)                       skogai/cli (this repo)
 | --- | --- | --- |
 | `skogai` binary | this repo | Read-only built-ins: `usage`, `manpage`, `env`, `doctor`, `commands`, `log`, `help`, and `__complete` for TAB |
 | `skogai-<name>` extensions | any commands dir or `PATH` | Run as child processes; describe themselves for completion. See [extensions.md](extensions.md) |
-| Claude Code plugins | `plugins/<name>/`, marketplace in `.claude-plugin/` | `skogai-events` logs Claude sessions and ships `skogai events` as an extension (bash prototype) |
-| `skogai-runner`, `skogai events publish` | outside this repo; `plugins/skogai-events` | Write `run.jsonl`; skogai only reads it. See [run-log.md](run-log.md) |
+| Claude Code plugins | `plugins/<name>/`, marketplace in `.claude-plugin/` | `skogai-events` runs `skogai events hook` (`src/cli/events/`) for every Claude Code hook event |
+| `skogai-runner`, `skogai events publish` | outside this repo; `src/cli/events/publish.rs` | Write `run.jsonl`; `skogai log` only reads it. See [run-log.md](run-log.md) |
 | mise, fnox, git, usage | installed by the hub | Doctor shells out to them; skogai links no library for them |
 
 ## Components: one invocation

@@ -53,6 +53,9 @@ All commands support `--json` (`SKOGAI_JSON`), `-q/--quiet`, `-v/--verbose`, and
 | `skogai commands [--usage]` | read | List built-in and discovered external skogai-* commands |
 | `skogai log runs [FLAGS]` | read | One compact JSON object per run in first-seen order |
 | `skogai log show <RUN>` | read | Print the raw JSONL events of one run (by full ID or unique prefix) |
+| `skogai events hook <EVENT>` | write | Log one Claude Code hook event, read as JSON on stdin, and act on it |
+| `skogai events publish [FLAGS]` | write | Summarize a session into the run log, with a reference to its detailed rows |
+| `skogai events expand <RUN>` | read | Print the detailed rows a published run refers to |
 | `skogai plugin path <PLUGIN>` | read | Print the directory of a Claude Code plugin that ships with this skogai |
 | `skogai help [COMMAND]…` | read | Print the help of a built-in or external command |
 

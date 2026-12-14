@@ -26,9 +26,9 @@ The diffs carry context on their own. A hunk that edits a doc like this one show
 
 ## Current state
 
-- `scripts/events/Stop.sh` writes the journal on every `Stop` when the `journal` mod setting is on.
-- Git steps are mod settings, all off by default, read by `scripts/git-steps.sh` on `Stop` and `UserPromptSubmit`: `{stage,commit,merge}_on_{stop,prompt}` run `git add -A`, `wt step commit` and `wt merge --no-remove`.
-- With `write_state` on, `scripts/write-state.sh` writes `git-diff`, `git-diff-cached` and `wt-step-diff` to `state_dir` (default `.skogai/tmp/`) on `SessionStart`, `UserPromptSubmit` and `Stop`. The directory ignores itself. Nothing injects them into context yet.
+- `skogai events hook Stop` writes the journal on every `Stop` when the `journal` mod setting is on.
+- Git steps are mod settings, all off by default, run on `Stop` and `UserPromptSubmit`: `{stage,commit,merge}_on_{stop,prompt}` run `git add -A`, `wt step commit` and `wt merge --no-remove`.
+- With `write_state` on, `skogai events hook` writes `git-diff`, `git-diff-cached` and `wt-step-diff` to `state_dir` (default `.skogai/tmp/`) on `SessionStart`, `UserPromptSubmit` and `Stop`. The directory ignores itself. Nothing injects them into context yet.
 - The big `event.jsonl` stays globally gitignored, as the raw source.
 
 ## Known problems

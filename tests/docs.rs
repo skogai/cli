@@ -5,6 +5,7 @@
 use std::fs;
 use std::path::Path;
 
+use skogai::cli::events::hooks_json;
 use skogai::cli::spec::{build_docs_spec, build_usage_spec};
 use usage::SpecCommand;
 use usage::docs::markdown::MarkdownRenderer;
@@ -41,6 +42,12 @@ fn rows(cmd: &SpecCommand, out: &mut String) {
         }
         rows(sub, out);
     }
+}
+
+#[test]
+fn plugin_hooks_match_the_event_list() {
+    let want = serde_json::to_string_pretty(&hooks_json()).unwrap() + "\n";
+    check("plugins/skogai-events/hooks/hooks.json", &want);
 }
 
 #[test]
