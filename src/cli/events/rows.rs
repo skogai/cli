@@ -26,12 +26,28 @@ pub fn append<T: Serialize>(path: &Path, rows: &[T]) -> Result<(), SkogaiError> 
         fs::create_dir_all(dir).map_err(|e| SkogaiError::io(dir, e))?;
     }
     let mut file = OpenOptions::new()
+        .read(true)
         .append(true)
         .create(true)
         .open(path)
         .map_err(|e| SkogaiError::io(path, e))?;
     lock(&file, path)?;
+    if ends_mid_line(&mut file).map_err(|e| SkogaiError::io(path, e))? {
+        text.insert(0, b'\n');
+    }
     file.write_all(&text).map_err(|e| SkogaiError::io(path, e))
+}
+
+/// A writer that was killed leaves half a row. The next row starts on its own line, so only
+/// the broken one is lost; skogai-runner does the same.
+fn ends_mid_line(file: &mut File) -> io::Result<bool> {
+    if file.metadata()?.len() == 0 {
+        return Ok(false);
+    }
+    file.seek(SeekFrom::End(-1))?;
+    let mut last = [0];
+    file.read_exact(&mut last)?;
+    Ok(last != *b"\n")
 }
 
 fn lock(file: &File, path: &Path) -> Result<(), SkogaiError> {
@@ -161,6 +177,16 @@ mod tests {
             let got: Vec<String> = FromEnd::open(&path).unwrap().collect();
             assert_eq!(got, want);
         }
+    }
+
+    #[test]
+    fn append_starts_a_new_line_after_half_a_row() {
+        let tmp = tempdir().unwrap();
+        let path = tmp.path().join("log");
+        fs::write(&path, "{\"half\":").unwrap();
+        append(&path, &[1]).unwrap();
+        append(&path, &[2]).unwrap();
+        assert_eq!(fs::read_to_string(&path).unwrap(), "{\"half\":\n1\n2\n");
     }
 
     #[test]
