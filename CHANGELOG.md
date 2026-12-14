@@ -166,7 +166,8 @@ The `skogai` binary, usage spec, man page and skill are unchanged from 0.1.3. Th
 
 - First release: the `skogai` CLI scaffold with its usage spec, and the signed packslip release workflow.
 
-[Unreleased]: https://github.com/skogai/cli/compare/v0.5.4...HEAD
+[Unreleased]: https://github.com/skogai/cli/compare/v0.6.0...HEAD
+[0.6.0]: https://github.com/skogai/cli/compare/v0.5.4...v0.6.0
 [0.5.4]: https://github.com/skogai/cli/compare/v0.5.3...v0.5.4
 [0.5.3]: https://github.com/skogai/cli/compare/v0.5.2...v0.5.3
 [0.5.2]: https://github.com/skogai/cli/compare/v0.5.1...v0.5.2
