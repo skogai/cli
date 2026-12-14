@@ -1,5 +1,7 @@
 # Next: questions, proposals, ideas
 
+The bash scripts named below were ported to `skogai events` (skogai 0.7.0). That settled proposals 2 and 3 (hook cost) and the "`jq`" parts of the smaller ideas.
+
 Written 2026-11-15, at the end of the session that split this plugin out of skogai2/marketplace. Read it, answer what needs answering, and delete it once its items are done or moved to issues.
 
 Each item says whether I checked it (**seen**) or am inferring it (**not checked**).

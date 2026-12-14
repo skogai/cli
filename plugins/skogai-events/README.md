@@ -1,6 +1,6 @@
 # skogai-events
 
-A Claude Code plugin for acting upon hook events. Each event we act upon has its own script, every action is logged, and the status line shows the event being acted upon. What it does and why is in [FEATURES.md](FEATURES.md):
+A Claude Code plugin for acting upon hook events. Every event runs `skogai events hook <Event>`, every action is logged, and the status line shows the event being acted upon. What it does and why is in [FEATURES.md](FEATURES.md):
 
 - **Event log:** one JSON row per event we act upon in `.skogai/logs/event.jsonl` at the git root.
 - **Diff as handover:** on `Stop`, appends the turn (prompt, reply, tool uses) to `.skogai/logs/journal.md` at the git root and commits only that file (other work and the log are left alone). Optional git steps run `git add -A`, `wt step commit` and `wt merge`.
@@ -25,13 +25,13 @@ From a checkout of skogai/cli, in `plugins/skogai-events/`:
 claude --plugin-dir .
 ```
 
-The scripts need `bash`, `jq` and `git`. `skogai events publish` locks the hub with `flock` where it exists (Linux) and appends without a lock where it does not (macOS). Check the plugin without a session:
+The hooks run `skogai events hook`, so `skogai` 0.7.0 or later has to be on `PATH` (`git` too, and `wt` for its steps). In a checkout, put the debug build first: `PATH=$PWD/../../target/debug:$PATH`. Check the plugin without a session:
 
 ```sh
 claude plugin validate .
 ```
 
-Test the scripts without a session (needs nothing but the tools above):
+Test the hook commands without a session (needs `jq` too):
 
 ```sh
 tests/run.sh
@@ -45,10 +45,9 @@ tail -f .skogai/logs/event.jsonl | jq -c '{event, action}'
 
 ## Publishing to the SkogAI hub
 
-The event log is the detailed history of one worktree. `skogai events` (in `cli/`, found by the `skogai` CLI once on `PATH`) sends a summary of a session to the SkogAI hub, `$SKOGAI_LOG` (`skogai env` shows it), with only a reference back to the detailed rows:
+The event log is the detailed history of one worktree. `skogai events publish` sends a summary of a session to the SkogAI hub, `$SKOGAI_LOG` (`skogai env` shows it), with only a reference back to the detailed rows:
 
 ```sh
-ln -s "$PWD/cli/skogai-events" "$PWD/cli/skogai-events.usage.kdl" ~/.local/bin/
 skogai events publish --goal "what the session was for"   # latest session in this worktree's log
 skogai log runs                                            # the session is a run: started, ended, outcome
 skogai events expand <run>                                 # the detailed rows behind it
@@ -58,7 +57,7 @@ A session is one hub run (`run` = `session_id`): a `start` row and an `end` row 
 
 ## Settings
 
-Mod settings (`userConfig` in `.claude-plugin/plugin.json`). Set them with `/plugin configure skogai-events@skogai` or in `/config`; they're stored under `pluginConfigs` in `~/.claude/settings.json`, so they apply to every project. Hooks read them from `CLAUDE_PLUGIN_OPTION_<KEY>` (through `scripts/settings.sh`), the status-line module from `options`. Claude Code exports only the options you have set, so the defaults below are repeated as fallbacks in `scripts/guard.sh` and `scripts/settings.sh`. Run `/reload-plugins` after a change.
+Mod settings (`userConfig` in `.claude-plugin/plugin.json`). Set them with `/plugin configure skogai-events@skogai` or in `/config`; they're stored under `pluginConfigs` in `~/.claude/settings.json`, so they apply to every project. Hooks read them from `CLAUDE_PLUGIN_OPTION_<KEY>` (in `src/cli/events/settings.rs`), the status-line module from `options`. Claude Code exports only the options you have set, so the defaults are repeated there; a test compares them with `plugin.json`. Run `/reload-plugins` after a change.
 
 | Key | Default | What it does |
 |---|---|---|
@@ -81,32 +80,18 @@ Loaded with `--plugin-dir`, the plugin has no configure dialog; set the values u
 
 ```
 .claude-plugin/plugin.json   manifest
-hooks/hooks.json             generated: the events we act upon, plus the status-line module
+hooks/hooks.json             generated: one `skogai events hook <Event>` per event, plus the status-line module
 hooks/register.ts            the status-line mod: shows the log's last event
-scripts/events/<Event>.sh    one script per event, run with the event's JSON on stdin
-scripts/append-json.sh       appends one row to the log: <json> | append-json.sh [action]
-scripts/git-steps.sh         runs the switched-on git steps: git-steps.sh <stop|prompt> <root> [path...]
-scripts/write-state.sh       writes git-diff, git-diff-cached, wt-step-diff: write-state.sh <root> <dir>
-scripts/generate-hooks-json.sh  writes hooks/hooks.json from scripts/events/: [--check]
-scripts/guard.sh             sourced first by the scripts: ends the hook when `enabled` is off
-scripts/settings.sh          sourced by the scripts: reads the mod settings
-tests/run.sh                 tests the scripts in a throwaway git repo
+tests/run.sh                 runs the commands in hooks.json in a throwaway git repo
+../../src/cli/events/        what the hooks do, in Rust
 ```
 
 ## Acting upon another event
 
-Every event in the [hooks reference](https://code.claude.com/docs/en/hooks#hook-events) has a script already, except the two listed under [event log](.skogai/features/event-log.md#left-out-on-purpose). For a new one:
+Every event in the [hooks reference](https://code.claude.com/docs/en/hooks#hook-events) is logged, except the two listed under [event log](.skogai/features/event-log.md#left-out-on-purpose).
 
-1. Write `scripts/events/<Event>.sh` and make it executable.
-2. Run `scripts/generate-hooks-json.sh`. `tests/run.sh` fails when `hooks.json` is out of date.
-
-In the script, do the work, then pipe the input to `append-json.sh` with a short description of what you did. A script that only logs is one line:
-
-   ```sh
-   exec "$(dirname "$0")/../append-json.sh"
-   ```
-
-A script can also answer back the way any command hook can, with exit code 2 or JSON on stdout.
+- **A new event:** add its name to `HOOK_EVENTS` in `src/cli/events/hook.rs` and run `mise run docs`, which rewrites `hooks.json`. `cargo test` fails when it is out of date.
+- **Doing something on an event:** add it to `act` in the same file, and push a short description to `done` for the log.
 
 ## Config
 

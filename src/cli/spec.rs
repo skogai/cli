@@ -299,6 +299,63 @@ fn annotate_commands(root: &mut SpecCommand) {
     )];
     complete_with(show, "run", "runs");
 
+    // The worst of its subcommands.
+    command(root, &["events"]).effect = Some(SpecCommandEffect::Write);
+
+    let hook = command(root, &["events", "hook"]);
+    hook.effect = Some(SpecCommandEffect::Write);
+    hook.outputs = vec![text_output("Nothing: a hook's stdout can reach Claude")];
+    complete_type(hook, "event", "none");
+
+    let publish = command(root, &["events", "publish"]);
+    publish.effect = Some(SpecCommandEffect::Write);
+    publish.outputs = vec![
+        SpecOutput::new("jsonl")
+            .media_type("application/jsonl")
+            .framing(Framing::Jsonl)
+            .help("With --dry-run, the start and end rows; otherwise nothing")
+            .default_output(),
+    ];
+    publish.exit_codes = vec![SpecExitCode::new(
+        1,
+        "No event log, no rows for the session, or it is already published",
+    )];
+    publish.examples = vec![
+        example(
+            "skogai events publish --dry-run",
+            "See what the latest session would publish",
+            "",
+        ),
+        example(
+            "skogai events publish --goal 'Fix the spec' --outcome done",
+            "Publish with your own summary",
+            "",
+        ),
+    ];
+    complete_type(publish, "id", "none");
+    complete_type(publish, "text", "none");
+    complete_with(publish, "outcome", "outcomes");
+
+    let expand = command(root, &["events", "expand"]);
+    expand.effect = Some(SpecCommandEffect::Read);
+    expand.outputs = vec![
+        SpecOutput::new("jsonl")
+            .media_type("application/jsonl")
+            .framing(Framing::Jsonl)
+            .help("The session's rows, exactly as the hooks logged them")
+            .default_output(),
+    ];
+    expand.exit_codes = vec![
+        SpecExitCode::new(1, "The detailed log is gone"),
+        SpecExitCode::new(2, "Usage error, no run log, or no single run matches"),
+    ];
+    expand.examples = vec![example(
+        "skogai events expand 01KxmRv4",
+        "Follow a published run back to its session",
+        "",
+    )];
+    complete_with(expand, "run", "runs");
+
     let plugin = command(root, &["plugin"]);
     plugin.effect = Some(SpecCommandEffect::Read);
 

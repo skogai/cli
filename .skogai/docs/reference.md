@@ -152,17 +152,17 @@ Says where each value came from. Lists a fixed set of keys. It never prints othe
       "cwd": {
         "type": "string"
       },
-      "entries": {
-        "type": "array",
-        "items": {
-          "$ref": "#/$defs/EnvEntry"
-        }
-      },
       "git_root": {
         "type": [
           "string",
           "null"
         ]
+      },
+      "entries": {
+        "type": "array",
+        "items": {
+          "$ref": "#/$defs/EnvEntry"
+        }
       }
     },
     "required": [
@@ -173,21 +173,21 @@ Says where each value came from. Lists a fixed set of keys. It never prints othe
       "EnvEntry": {
         "type": "object",
         "properties": {
-          "exists": {
-            "type": [
-              "boolean",
-              "null"
-            ]
-          },
           "key": {
             "type": "string"
-          },
-          "source": {
-            "$ref": "#/$defs/ValueSource"
           },
           "value": {
             "type": [
               "string",
+              "null"
+            ]
+          },
+          "source": {
+            "$ref": "#/$defs/ValueSource"
+          },
+          "exists": {
+            "type": [
+              "boolean",
               "null"
             ]
           }
@@ -263,6 +263,12 @@ The verdict is data, so a failed check still exits 0 unless --strict is given.
     "title": "DoctorReport",
     "type": "object",
     "properties": {
+      "verdict": {
+        "$ref": "#/$defs/CheckStatus"
+      },
+      "strict": {
+        "type": "boolean"
+      },
       "checks": {
         "type": "array",
         "items": {
@@ -274,12 +280,6 @@ The verdict is data, so a failed check still exits 0 unless --strict is given.
         "items": {
           "$ref": "#/$defs/DiscoveredExternal"
         }
-      },
-      "strict": {
-        "type": "boolean"
-      },
-      "verdict": {
-        "$ref": "#/$defs/CheckStatus"
       }
     },
     "required": [
@@ -289,16 +289,21 @@ The verdict is data, so a failed check still exits 0 unless --strict is given.
       "external_commands"
     ],
     "$defs": {
+      "CheckStatus": {
+        "type": "string",
+        "enum": [
+          "ok",
+          "warn",
+          "fail"
+        ]
+      },
       "CheckItem": {
         "type": "object",
         "properties": {
-          "category": {
-            "type": "string"
-          },
-          "detail": {
-            "type": "string"
-          },
           "name": {
+            "type": "string"
+          },
+          "category": {
             "type": "string"
           },
           "required": {
@@ -306,6 +311,9 @@ The verdict is data, so a failed check still exits 0 unless --strict is given.
           },
           "status": {
             "$ref": "#/$defs/CheckStatus"
+          },
+          "detail": {
+            "type": "string"
           }
         },
         "required": [
@@ -314,14 +322,6 @@ The verdict is data, so a failed check still exits 0 unless --strict is given.
           "required",
           "status",
           "detail"
-        ]
-      },
-      "CheckStatus": {
-        "type": "string",
-        "enum": [
-          "ok",
-          "warn",
-          "fail"
         ]
       },
       "DiscoveredExternal": {
@@ -333,6 +333,9 @@ The verdict is data, so a failed check still exits 0 unless --strict is given.
           "path": {
             "type": "string"
           },
+          "source": {
+            "$ref": "#/$defs/ExternalSource"
+          },
           "shadowed": {
             "type": "boolean"
           },
@@ -341,9 +344,6 @@ The verdict is data, so a failed check still exits 0 unless --strict is given.
               "string",
               "null"
             ]
-          },
-          "source": {
-            "$ref": "#/$defs/ExternalSource"
           }
         },
         "required": [
@@ -432,6 +432,12 @@ An external command is an executable named skogai-&lt;name> in $SKOGAI_COMMANDS,
       "CommandEntry": {
         "type": "object",
         "properties": {
+          "name": {
+            "type": "string"
+          },
+          "kind": {
+            "$ref": "#/$defs/CommandKind"
+          },
           "description": {
             "type": [
               "string",
@@ -440,27 +446,6 @@ An external command is an executable named skogai-&lt;name> in $SKOGAI_COMMANDS,
           },
           "effect": {
             "description": "The worst the command can do: `read`, `write` or `destructive`. Absent means unknown.",
-            "type": [
-              "string",
-              "null"
-            ]
-          },
-          "kind": {
-            "$ref": "#/$defs/CommandKind"
-          },
-          "name": {
-            "type": "string"
-          },
-          "path": {
-            "type": [
-              "string",
-              "null"
-            ]
-          },
-          "shadowed": {
-            "type": "boolean"
-          },
-          "shadowed_by": {
             "type": [
               "string",
               "null"
@@ -475,6 +460,21 @@ An external command is an executable named skogai-&lt;name> in $SKOGAI_COMMANDS,
               {
                 "type": "null"
               }
+            ]
+          },
+          "path": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "shadowed": {
+            "type": "boolean"
+          },
+          "shadowed_by": {
+            "type": [
+              "string",
+              "null"
             ]
           }
         },
@@ -584,25 +584,10 @@ One compact JSON object per run in first-seen order
     "description": "Summary object emitted per run by `skogai log runs`.\n\nField order matches the `skogai-runner` contract (`tests/log.bats`):\n`run`, `module`, `revision`, `started`, `ended`, `outcome`, `verdict`, `changed`.",
     "type": "object",
     "properties": {
-      "changed": {
-        "type": "array",
-        "items": {
-          "type": "string"
-        }
-      },
-      "ended": {
-        "type": [
-          "string",
-          "null"
-        ]
+      "run": {
+        "type": "string"
       },
       "module": {
-        "type": [
-          "string",
-          "null"
-        ]
-      },
-      "outcome": {
         "type": [
           "string",
           "null"
@@ -614,10 +599,19 @@ One compact JSON object per run in first-seen order
           "null"
         ]
       },
-      "run": {
-        "type": "string"
-      },
       "started": {
+        "type": [
+          "string",
+          "null"
+        ]
+      },
+      "ended": {
+        "type": [
+          "string",
+          "null"
+        ]
+      },
+      "outcome": {
         "type": [
           "string",
           "null"
@@ -628,6 +622,12 @@ One compact JSON object per run in first-seen order
           "string",
           "null"
         ]
+      },
+      "changed": {
+        "type": "array",
+        "items": {
+          "type": "string"
+        }
       }
     },
     "required": [
@@ -692,6 +692,141 @@ Print the raw JSONL events of one run (by full ID or unique prefix)
 
 ```sh
 skogai log show c0de0001
+```
+
+## `skogai events`
+
+- **Usage:** `skogai events <SUBCOMMAND>`
+- **Effect:** modifies state
+- **Source code:** [`src/cli/events.rs`](https://github.com/skogai/cli/blob/master/src/cli/events.rs)
+
+Log Claude Code sessions and publish them to the run log
+
+The skogai-events plugin runs `skogai events hook` for every hook event.
+
+### Exit Status
+
+| Code | Meaning |
+| ---- | ------- |
+| `0` | Success, or pure check produced a verdict |
+| `1` | Runtime or tool error |
+| `2` | Usage error, bad arguments, or unknown command |
+| `3` | Policy, contract, or strict check rejection |
+| `4` | Filesystem IO or atomic apply failure |
+
+## `skogai events hook`
+
+- **Usage:** `skogai events hook <EVENT>`
+- **Effect:** modifies state
+- **Source code:** [`src/cli/events.rs`](https://github.com/skogai/cli/blob/master/src/cli/events.rs)
+
+Log one Claude Code hook event, read as JSON on stdin, and act on it
+
+Appends the event to .skogai/logs/event.jsonl at the git root, then does what the plugin's settings switch on for it: journal, state files, git steps, publishing. The settings come from the CLAUDE_PLUGIN_OPTION_* variables Claude Code exports to hooks.
+
+Claude Code blocks the event when a hook exits 2, so hooks.json ends every call with `|| exit 1`.
+
+### Arguments
+- **``** — Hook event name, such as Stop; used when the JSON has no hook_event_name
+
+### Output Formats
+
+- **`text`** (default) — Nothing: a hook's stdout can reach Claude
+
+  **Framing:** `text`
+
+### Exit Status
+
+| Code | Meaning |
+| ---- | ------- |
+| `0` | Success, or pure check produced a verdict |
+| `1` | Runtime or tool error |
+| `2` | Usage error, bad arguments, or unknown command |
+| `3` | Policy, contract, or strict check rejection |
+| `4` | Filesystem IO or atomic apply failure |
+
+## `skogai events publish`
+
+- **Usage:** `skogai events publish [FLAGS]`
+- **Effect:** modifies state
+- **Source code:** [`src/cli/events.rs`](https://github.com/skogai/cli/blob/master/src/cli/events.rs)
+
+Summarize a session into the run log, with a reference to its detailed rows
+
+### Flags
+- **`--session <ID>`** — Session to publish (default: the latest one in the event log)
+- **`--goal <TEXT>`** — Summary (default: the first line of the session's first prompt)
+- **`--outcome <OUTCOME>`** — Outcome (default: failed if a StopFailure was logged, else done)
+- **`--force`** — Publish again when the run log already has this session, or when it has no prompt
+- **`--dry-run`** — Print the rows instead of writing them
+
+### Output Formats
+
+- **`jsonl`** (default) — With --dry-run, the start and end rows; otherwise nothing
+
+  **Framing:** `jsonl` — one document per line, read as it arrives
+
+  **Media type:** `application/jsonl`
+
+### Exit Status
+
+| Code | Meaning |
+| ---- | ------- |
+| `0` | Success, or pure check produced a verdict |
+| `1` | No event log, no rows for the session, or it is already published |
+| `2` | Usage error, bad arguments, or unknown command |
+| `3` | Policy, contract, or strict check rejection |
+| `4` | Filesystem IO or atomic apply failure |
+
+### Examples
+
+**See what the latest session would publish**
+
+```sh
+skogai events publish --dry-run
+```
+
+**Publish with your own summary**
+
+```sh
+skogai events publish --goal 'Fix the spec' --outcome done
+```
+
+## `skogai events expand`
+
+- **Usage:** `skogai events expand <RUN>`
+- **Effect:** read-only
+- **Source code:** [`src/cli/events.rs`](https://github.com/skogai/cli/blob/master/src/cli/events.rs)
+
+Print the detailed rows a published run refers to
+
+### Arguments
+- **``** — Run ID (the session ID) or a unique prefix
+
+### Output Formats
+
+- **`jsonl`** (default) — The session's rows, exactly as the hooks logged them
+
+  **Framing:** `jsonl` — one document per line, read as it arrives
+
+  **Media type:** `application/jsonl`
+
+### Exit Status
+
+| Code | Meaning |
+| ---- | ------- |
+| `0` | Success, or pure check produced a verdict |
+| `1` | The detailed log is gone |
+| `2` | Usage error, no run log, or no single run matches |
+| `3` | Policy, contract, or strict check rejection |
+| `4` | Filesystem IO or atomic apply failure |
+
+### Examples
+
+**Follow a published run back to its session**
+
+```sh
+skogai events expand 01KxmRv4
 ```
 
 ## `skogai plugin`
