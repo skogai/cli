@@ -6,6 +6,10 @@ Entries before 0.2.0 were reconstructed from git history.
 
 ## [Unreleased]
 
+### Added
+
+- `GLOSSARY.md`: the project's vocabulary (hub, extension, plugin, run, session, verdict and more), with the synonyms to avoid.
+
 ## [0.6.0] - 2026-12-14
 
 ### Added
