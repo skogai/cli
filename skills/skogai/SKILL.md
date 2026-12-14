@@ -70,6 +70,16 @@ Built-ins always win over external commands. Before exec, `skogai` injects unset
 
 `skogai commands --usage` prints the KDL spec of every active extension (from a `skogai-<name>.usage.kdl` sidecar, the script's `#USAGE` header, `skogai-<name> --usage`, or a bare pass-through). Read it to learn an extension's flags, args and `effect` before invoking it.
 
+### Writing an extension
+
+Put an executable `skogai-<name>` in a commands dir (`.skogai/commands/` in a repo is found with no setup), and give it a spec so completion, `skogai help <name>` and agents know it:
+
+1. Copy the sidecar template `examples/commands/skogai-greet.usage.kdl` from the `skogai/cli` repo to `skogai-<name>.usage.kdl` next to the executable. It must declare exactly one `cmd <name>`; anything else is ignored.
+2. Set `effect=read|write|destructive`. Without it the command counts as unknown and agents ask before running it.
+3. Run `skogai doctor` (its `command_specs` check names a broken spec) and `skogai help <name>`.
+
+`skogai-hello` (a `#USAGE` header) and `skogai-ping` (answers `--usage`) in the same folder are the other two ways.
+
 ## Secret boundary (`fnox`)
 
 - `skogai env` only reports allowlisted paths and non-secret settings—never dump or store secrets in config files or run logs.
