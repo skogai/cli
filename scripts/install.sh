@@ -9,7 +9,8 @@
 #
 # Options:
 #   --version X.Y.Z   install this release instead of the latest
-#   --prefix DIR      install DIR/bin/skogai and DIR/share/man/man1/skogai.1
+#   --prefix DIR      install DIR/bin/skogai, DIR/share/man/man1/skogai.1 and the
+#                     Claude Code plugins in DIR/share/skogai/plugins
 #                     (default: /usr/local when writable, else ~/.local)
 #   --claude          also install the version-matched agent skill into
 #                     ${CLAUDE_CONFIG_DIR:-~/.claude}/skills/skogai and print
@@ -92,6 +93,7 @@ if [ -z "$prefix" ]; then
 fi
 bin_dir="$prefix/bin"
 man_dir="$prefix/share/man/man1"
+plugins_dir="$prefix/share/skogai/plugins"
 
 installed=""
 if [ -x "$bin_dir/skogai" ]; then
@@ -128,6 +130,12 @@ else
   new="$(mktemp "$bin_dir/.skogai.XXXXXX")"
   cp "$work/skogai" "$new" && chmod 755 "$new" && mv -f "$new" "$bin_dir/skogai" \
     || { rm -f "$new"; die "could not install into $bin_dir"; }
+
+  # Where `skogai plugin path` looks. Releases before 0.6.0 have no plugins.
+  if [ -d "$work/plugins" ]; then
+    { mkdir -p "$(dirname "$plugins_dir")" && rm -rf "$plugins_dir" && cp -R "$work/plugins" "$plugins_dir"; } \
+      || say "warning: could not install the Claude Code plugins into $plugins_dir"
+  fi
 
   if curl -fsSL -o "$work/skogai.1" "$base/skogai.1"; then
     mkdir -p "$man_dir" && cp "$work/skogai.1" "$man_dir/skogai.1" \

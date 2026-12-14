@@ -5,6 +5,7 @@ pub mod env;
 pub mod help;
 pub mod log;
 pub mod manpage;
+pub mod plugin;
 pub mod spec;
 pub mod usage;
 
@@ -49,17 +50,18 @@ pub enum Command {
     #[command(hide = true)]
     Manpage(manpage::ManpageArgs),
 
-    /// Print resolved SkogAI paths and non-secret settings with source attribution
+    /// Print the active agent, the repo, and resolved SkogAI paths and settings
     ///
-    /// Lists a fixed set of keys. It never prints other environment variables or secrets.
+    /// Says where each value came from. Lists a fixed set of keys. It never prints other environment variables or secrets.
     Env(env::EnvArgs),
 
-    /// Check SkogAI paths, tools, the hub's mise, submodules, secrets, shell and extensions
+    /// Check SkogAI paths, tools, the hub's mise, submodules, secrets, shell, plugins, agent and extensions
     ///
     /// Looks at the SkogAI directories and the run log; the tools git, mise, usage and fnox; the
     /// hub's mise setup (config loaded, min_version, tools installed); submodules; the fnox age
     /// key and `fnox check` (values are never printed); mise activation and skogai completion in
-    /// this shell; and the discovered extensions and their usage specs.
+    /// this shell; whether Claude Code knows the skogai plugin marketplace; the active agent
+    /// (`SKOGAI_AGENT`); and the discovered extensions and their usage specs.
     ///
     /// The verdict is data, so a failed check still exits 0 unless --strict is given.
     Doctor(doctor::DoctorArgs),
@@ -75,6 +77,12 @@ pub enum Command {
     ///
     /// Always prints JSONL, with or without --json, and never creates or changes the log.
     Log(log::LogArgs),
+
+    /// Find the Claude Code plugins that ship with this skogai
+    ///
+    /// The skogai marketplace runs `skogai plugin path` once per Claude Code session, so a
+    /// plugin follows the installed skogai.
+    Plugin(plugin::PluginArgs),
 
     /// Print the help of a built-in or external command
     ///
@@ -102,6 +110,7 @@ pub fn dispatch(cli: Cli) -> Result<ExitStatus, SkogaiError> {
         Command::Doctor(args) => doctor::run(&args, &ctx, &output),
         Command::Commands(args) => commands::run(&args, &ctx, &output),
         Command::Log(args) => log::run(&args, &ctx, &output),
+        Command::Plugin(args) => plugin::run(&args),
         Command::Help(args) => help::run(&args, &ctx, &output),
         Command::Complete(args) => complete::run(&args, &ctx),
         Command::External(args) => ext::exec_external(&args, &ctx),

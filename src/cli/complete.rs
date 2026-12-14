@@ -9,7 +9,7 @@ use std::path::PathBuf;
 
 use clap::{Args, ValueEnum};
 
-use crate::cli::{commands, log};
+use crate::cli::{commands, log, plugin};
 use crate::context::SkogaiContext;
 use crate::error::{ExitStatus, SkogaiError};
 
@@ -21,6 +21,8 @@ pub enum CompleteKind {
     Modules,
     /// Run outcomes in the run log
     Outcomes,
+    /// Claude Code plugins that ship with this binary
+    Plugins,
     /// Run IDs in the run log, newest first
     Runs,
 }
@@ -59,6 +61,13 @@ fn candidates(args: &CompleteArgs, ctx: &SkogaiContext) -> Vec<(String, String)>
             .into_iter()
             .filter(|c| !c.shadowed)
             .map(|c| (c.name, c.description.unwrap_or_default()))
+            .collect();
+    }
+
+    if args.kind == CompleteKind::Plugins {
+        return plugin::names()
+            .into_iter()
+            .map(|name| (name, String::new()))
             .collect();
     }
 

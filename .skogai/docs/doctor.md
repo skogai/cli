@@ -26,6 +26,8 @@ Each check maps to one step of the hub's fresh-machine setup (`$hub/.skogai/docs
 | `git` | `submodules` | the hub has `.gitmodules` |
 | `fnox` | `fnox_age_key` (`~/.config/fnox/age.txt`, mode 600), `fnox_secrets` (`mise exec -- fnox check` in the hub) | the hub has `fnox.toml`. `fnox_secrets` is skipped unless mise loads the hub config and the key passed |
 | `shell` | `mise_activated`, `skogai_completions` (`mise completion <shell> --tool skogai`) | the hub has the mise config |
+| `claude` | `claude_marketplace` (`warn` when `known_marketplaces.json` has no `skogai`) | `claude` is on PATH |
+| `identity` | `agent` (`warn` when `SKOGAI_AGENT` is unset), `repo` | always; `repo` only inside a git repo |
 | `commands` | `external_commands` (`warn` when anything is shadowed), `command_specs` (`warn` when a sidecar or `#USAGE` header is there but cannot be used; reads files, runs nothing) | always |
 
 Facts that are not obvious from the code:

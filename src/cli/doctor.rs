@@ -14,7 +14,9 @@ use crate::ext::{self, DiscoveredExternal};
 use crate::extspec;
 use crate::output::Output;
 
+mod claude;
 mod fnox;
+mod identity;
 mod mise;
 mod shell;
 mod submodules;
@@ -135,7 +137,16 @@ pub fn build_report(
         checks.extend(shell::checks(hub, hub_mise, mise_env));
     }
 
-    // 7. Discovered external `skogai-*` commands.
+    // 7. Claude Code knows where skogai's plugins come from.
+    checks.extend(claude::checks(
+        find_on_path("claude", path_env).as_deref(),
+        mise_env.claude_config_dir.as_deref(),
+    ));
+
+    // 8. The active agent and repo.
+    checks.extend(identity::checks(ctx));
+
+    // 9. Discovered external `skogai-*` commands.
     let external_commands = ext::discover_externals(ctx, path_env);
     let active_count = external_commands.iter().filter(|c| !c.shadowed).count();
     let shadowed_count = external_commands.iter().filter(|c| c.shadowed).count();

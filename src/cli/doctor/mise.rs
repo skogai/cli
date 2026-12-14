@@ -31,6 +31,8 @@ pub struct MiseEnv {
     pub hook_env_ran: bool,
     /// Running under Claude Code (`CLAUDECODE` is set).
     pub claude_code: bool,
+    /// `$CLAUDE_CONFIG_DIR`, else `~/.claude`.
+    pub claude_config_dir: Option<PathBuf>,
     /// Login shell from `$SHELL`.
     pub login_shell: Option<OsString>,
 }
@@ -56,6 +58,9 @@ impl MiseEnv {
             mise_shell: get("MISE_SHELL"),
             hook_env_ran: get("__MISE_SESSION").is_some() || get("__MISE_DIFF").is_some(),
             claude_code: get("CLAUDECODE").is_some(),
+            claude_config_dir: get("CLAUDE_CONFIG_DIR")
+                .map(PathBuf::from)
+                .or_else(|| get("HOME").map(|h| PathBuf::from(h).join(".claude"))),
             login_shell: get("SHELL"),
         }
     }

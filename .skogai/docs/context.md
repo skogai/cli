@@ -18,6 +18,8 @@ level: L2
 | `SKOGAI_SYSTEM_DIR` | `$SKOGAI_SYSTEM_DIR`, else `/etc/skogai` |
 | commands dirs | every entry of `$SKOGAI_COMMANDS` (deduplicated), **then** `<local>/commands`, `<config>/commands`, `<system>/commands`. `SKOGAI_COMMANDS` adds to the defaults, it never replaces them |
 | `SKOGAI_LOG` | `$SKOGAI_LOG`, else `<state>/run.jsonl` |
+| `SKOGAI_AGENT` | `$SKOGAI_AGENT`, else none. There is no guess, because acting as the wrong agent is worse than a warning |
+| repo | basename of the `origin` remote without `.git`, else the git root's directory name; lowercased. The only value that runs git |
 
 `~` is `$HOME`, falling back to `$USERPROFILE` (Windows).
 

@@ -21,7 +21,7 @@ One binary that humans and agents use the same way. mise installs it from signed
 | Spec | Compatibility: `usage diff` against the latest release, and the spec parses with the oldest supported usage | Done, in CI | `scripts/spec-diff.sh`, `tests/spec-floor/` |
 | Spec | `skogai manpage` (hidden): troff page rendered from the same spec | Done; shipped as the `skogai.1` release asset | `src/cli/manpage.rs` |
 | Spec | Completions | Built by mise from the signed spec (`mise completion zsh --tool skogai`), so skogai itself writes no completion script. Values (run IDs, outcomes, modules, commands) come from `skogai __complete` | release resources, `src/cli/complete.rs` |
-| Context | `skogai env`: resolved `SKOGAI*` paths with source (`env`/`default`) and whether each exists | Done. Agent identity (`SKOGAI_AGENT`, repo) is not shown yet (hub #1) | `src/context.rs`, `src/cli/env.rs` |
+| Context | `skogai env`: the active agent and repo, and resolved `SKOGAI*` paths with source (`env`/`default`) and whether each exists | Done | `src/context.rs`, `src/cli/env.rs` |
 | Extensions | Discovery of `skogai-<name>` in `$SKOGAI_COMMANDS`, local/config/system `commands/`, then `PATH`. Nearest wins and built-ins always win | Done | `src/ext.rs` |
 | Extensions | `skogai <name> …` runs the extension with stdio inherited, injects unset `SKOGAI*` dirs, passes its exit code through | Done. Global flags are not passed on (see gaps) | `src/ext.rs` |
 | Extensions | `skogai commands [--json]`: built-ins plus externals, with description, effect and shadowing | Done | `src/cli/commands.rs` |
@@ -33,7 +33,7 @@ One binary that humans and agents use the same way. mise installs it from signed
 | Release | `mise run bump [patch\|minor\|major\|X.Y.Z] [--no-push]` | Done; pushes commit and tag by default. Since #13, `tag-release.yml` tags a merged version bump, so cloud sessions only need to merge | `mise.toml` |
 | Release | `scripts/install.sh [--claude]`: install or update from a release without mise, sha256 checked against the packslip manifest; `--claude` adds the skill for Claude Code cloud containers | Done; no Sigstore signature check (mise does that) | `scripts/install.sh` |
 | Release | Agent skill `skills/skogai` shipped as a packslip resource | Done; its command table is generated | `skills/skogai/SKILL.md` |
-| Plugins | Claude Code marketplace in this repo (`.claude-plugin/marketplace.json`); `plugins/skogai-events` logs sessions and publishes one run per session to `run.jsonl` | Done as a bash prototype; `skogai plugin path` (so plugins follow the installed version) is not built | `plugins/` |
+| Plugins | Claude Code marketplace in this repo (`.claude-plugin/marketplace.json`); `plugins/skogai-events` logs sessions and publishes one run per session to `run.jsonl` | Done as a bash prototype. `skogai plugin path <name>` finds a plugin beside the binary, so plugins follow the installed version | `plugins/`, `src/cli/plugin.rs` |
 | Infra | `fs::atomic_write` (temp file + rename, keeps the file mode, skips identical content) | Built and tested, used by nothing yet. It is groundwork for write commands | `src/fs.rs` |
 
 ## What has to keep working
@@ -68,8 +68,7 @@ This is a proposal for discussion, grouped by the hub milestones, in roadmap ord
 
 **Next: `doctor --fix`** (DECISIONS.md 2026-12-11), see ROADMAP.md.
 
-**Agent mail (parked 2026-12-11, 6 open issues):**
-- Identity in `skogai env` and a doctor warning when `SKOGAI_AGENT` is unset (hub #1).
+**Agent mail (parked 2026-12-11, 5 open issues):**
 - `skogai-mail` as an external first (`inbox`, `read`, `send`, `reply`), promoted to a built-in later (hub #3). It needs `AGENTMAIL_TOKEN` granted per command through `mise x --secrets` (hub #2).
 
 **Hub as one command (no issues yet):** agent tasks, submodule sync and gitlink bumps behind `skogai`. These are the first **write** commands, so they need:

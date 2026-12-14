@@ -62,6 +62,7 @@ skogai help log runs
 - **`SKOGAI_STATE_DIR`** (default: $XDG_STATE_HOME/skogai or ~/.local/state/skogai) — State directory, home of run.jsonl
 - **`SKOGAI_SYSTEM_DIR`** (default: /etc/skogai) — Machine-wide SkogAI directory
 - **`SKOGAI_COMMANDS`** (default: only the commands/ dirs of the directories above, then PATH) — Extra directories searched first for skogai-&lt;name> commands, separated like PATH
+- **`SKOGAI_AGENT`** (default: no agent; `skogai doctor` warns) — The agent a command acts as
 - **`NO_COLOR`** (default: color on a terminal) — Disable color when --color is auto
 
 ## Exit Status
@@ -125,9 +126,9 @@ skogai usage --all
 - **Effect:** read-only
 - **Source code:** [`src/cli/env.rs`](https://github.com/skogai/cli/blob/master/src/cli/env.rs)
 
-Print resolved SkogAI paths and non-secret settings with source attribution
+Print the active agent, the repo, and resolved SkogAI paths and settings
 
-Lists a fixed set of keys. It never prints other environment variables or secrets.
+Says where each value came from. Lists a fixed set of keys. It never prints other environment variables or secrets.
 
 ### Output Formats
 
@@ -234,9 +235,9 @@ skogai env --json
 - **Effect:** read-only
 - **Source code:** [`src/cli/doctor.rs`](https://github.com/skogai/cli/blob/master/src/cli/doctor.rs)
 
-Check SkogAI paths, tools, the hub's mise, submodules, secrets, shell and extensions
+Check SkogAI paths, tools, the hub's mise, submodules, secrets, shell, plugins, agent and extensions
 
-Looks at the SkogAI directories and the run log; the tools git, mise, usage and fnox; the hub's mise setup (config loaded, min_version, tools installed); submodules; the fnox age key and `fnox check` (values are never printed); mise activation and skogai completion in this shell; and the discovered extensions and their usage specs.
+Looks at the SkogAI directories and the run log; the tools git, mise, usage and fnox; the hub's mise setup (config loaded, min_version, tools installed); submodules; the fnox age key and `fnox check` (values are never printed); mise activation and skogai completion in this shell; whether Claude Code knows the skogai plugin marketplace; the active agent (`SKOGAI_AGENT`); and the discovered extensions and their usage specs.
 
 The verdict is data, so a failed check still exits 0 unless --strict is given.
 
@@ -691,6 +692,61 @@ Print the raw JSONL events of one run (by full ID or unique prefix)
 
 ```sh
 skogai log show c0de0001
+```
+
+## `skogai plugin`
+
+- **Usage:** `skogai plugin <SUBCOMMAND>`
+- **Effect:** read-only
+- **Source code:** [`src/cli/plugin.rs`](https://github.com/skogai/cli/blob/master/src/cli/plugin.rs)
+
+Find the Claude Code plugins that ship with this skogai
+
+The skogai marketplace runs `skogai plugin path` once per Claude Code session, so a plugin follows the installed skogai.
+
+### Exit Status
+
+| Code | Meaning |
+| ---- | ------- |
+| `0` | Success, or pure check produced a verdict |
+| `1` | Runtime or tool error |
+| `2` | Usage error, bad arguments, or unknown command |
+| `3` | Policy, contract, or strict check rejection |
+| `4` | Filesystem IO or atomic apply failure |
+
+## `skogai plugin path`
+
+- **Usage:** `skogai plugin path <PLUGIN>`
+- **Effect:** read-only
+- **Source code:** [`src/cli/plugin.rs`](https://github.com/skogai/cli/blob/master/src/cli/plugin.rs)
+
+Print the directory of a Claude Code plugin that ships with this skogai
+
+### Arguments
+- **``** — Plugin name
+
+### Output Formats
+
+- **`text`** (default) — The absolute path of the plugin directory
+
+  **Framing:** `text`
+
+### Exit Status
+
+| Code | Meaning |
+| ---- | ------- |
+| `0` | Success, or pure check produced a verdict |
+| `1` | Runtime or tool error |
+| `2` | Usage error, or no plugin with that name |
+| `3` | Policy, contract, or strict check rejection |
+| `4` | Filesystem IO or atomic apply failure |
+
+### Examples
+
+**Try a plugin for one session**
+
+```sh
+claude --plugin-dir "$(skogai plugin path skogai-events)"
 ```
 
 ## `skogai help`

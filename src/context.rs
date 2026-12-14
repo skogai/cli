@@ -1,6 +1,7 @@
 use std::collections::HashSet;
 use std::ffi::OsString;
 use std::path::{Path, PathBuf};
+use std::process::{Command, Stdio};
 
 use schemars::JsonSchema;
 use serde::Serialize;
@@ -55,6 +56,8 @@ pub struct SkogaiContext {
     pub commands_dirs: Vec<ResolvedPath>,
     pub commands_source: ValueSource,
     pub log_file: ResolvedPath,
+    /// `SKOGAI_AGENT`, the agent a command acts as.
+    pub agent: Option<String>,
     pub json_env: Option<String>,
     pub no_color_env: Option<String>,
 }
@@ -181,9 +184,24 @@ impl SkogaiContext {
             commands_dirs,
             commands_source,
             log_file,
+            agent: non_empty_str("SKOGAI_AGENT"),
             json_env: non_empty_str("SKOGAI_JSON"),
             no_color_env: non_empty_str("NO_COLOR"),
         }
+    }
+
+    /// The current repo's name, the second half of an agent's identity: the basename of the
+    /// `origin` remote, else the git root's directory name, lowercased. Runs git.
+    #[must_use]
+    pub fn repo_name(&self) -> Option<String> {
+        let root = self.git_root.as_deref()?;
+        origin_url(root)
+            .as_deref()
+            .and_then(repo_from_url)
+            .or_else(|| {
+                root.file_name()
+                    .map(|name| name.to_string_lossy().to_lowercase())
+            })
     }
 }
 
@@ -194,6 +212,30 @@ pub fn find_git_root(cwd: &Path) -> Option<PathBuf> {
     cwd.ancestors()
         .find(|dir| dir.join(".git").exists())
         .map(Path::to_path_buf)
+}
+
+fn origin_url(git_root: &Path) -> Option<String> {
+    let out = Command::new("git")
+        .arg("-C")
+        .arg(git_root)
+        .args(["config", "--get", "remote.origin.url"])
+        // Git sets these for its hooks, and they would win over -C.
+        .env_remove("GIT_DIR")
+        .env_remove("GIT_WORK_TREE")
+        .stderr(Stdio::null())
+        .output()
+        .ok()?;
+    out.status
+        .success()
+        .then(|| String::from_utf8_lossy(&out.stdout).trim().to_string())
+}
+
+/// `git@host:owner/Name.git`, `https://host/owner/Name` and `/path/Name/` all give `name`.
+fn repo_from_url(url: &str) -> Option<String> {
+    let url = url.trim_end_matches('/');
+    let base = url.rsplit(['/', ':']).next()?;
+    let name = base.strip_suffix(".git").unwrap_or(base).to_lowercase();
+    (!name.is_empty()).then_some(name)
 }
 
 /// The file that marks a directory as the hub, relative to it.
@@ -227,6 +269,22 @@ mod tests {
             .map(|(k, v)| ((*k).to_string(), OsString::from(*v)))
             .collect();
         move |k: &str| map.get(k).cloned()
+    }
+
+    #[test]
+    fn repo_name_from_remote_urls() {
+        for url in [
+            "git@github.com:skogai/AgentMail.git",
+            "https://github.com/skogai/agentmail",
+            "https://github.com/skogai/agentmail.git/",
+            "host:agentmail.git",
+            "/srv/git/agentmail",
+        ] {
+            assert_eq!(repo_from_url(url).as_deref(), Some("agentmail"), "{url}");
+        }
+        for url in ["", "/", ".git"] {
+            assert_eq!(repo_from_url(url), None, "{url:?}");
+        }
     }
 
     #[test]

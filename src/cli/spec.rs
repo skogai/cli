@@ -63,6 +63,11 @@ const ENV_VARS: &[(&str, &str, &str)] = &[
         "only the commands/ dirs of the directories above, then PATH",
     ),
     (
+        "SKOGAI_AGENT",
+        "The agent a command acts as",
+        "no agent; `skogai doctor` warns",
+    ),
+    (
         "NO_COLOR",
         "Disable color when --color is auto",
         "color on a terminal",
@@ -293,6 +298,23 @@ fn annotate_commands(root: &mut SpecCommand) {
         "",
     )];
     complete_with(show, "run", "runs");
+
+    let plugin = command(root, &["plugin"]);
+    plugin.effect = Some(SpecCommandEffect::Read);
+
+    let path = command(root, &["plugin", "path"]);
+    path.effect = Some(SpecCommandEffect::Read);
+    path.outputs = vec![text_output("The absolute path of the plugin directory")];
+    path.exit_codes = vec![SpecExitCode::new(
+        2,
+        "Usage error, or no plugin with that name",
+    )];
+    path.examples = vec![example(
+        "claude --plugin-dir \"$(skogai plugin path skogai-events)\"",
+        "Try a plugin for one session",
+        "",
+    )];
+    complete_with(path, "plugin", "plugins");
 
     let help = command(root, &["help"]);
     help.effect = Some(SpecCommandEffect::Read);

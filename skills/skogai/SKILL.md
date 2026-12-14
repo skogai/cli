@@ -47,11 +47,12 @@ External subcommands propagate their own exit codes unchanged.
 | Command | Effect | Purpose |
 | --- | --- | --- |
 | `skogai usage [--all]` | read | Print the usage spec (KDL) for this CLI |
-| `skogai env` | read | Print resolved SkogAI paths and non-secret settings with source attribution |
-| `skogai doctor [--strict]` | read | Check SkogAI paths, tools, the hub's mise, submodules, secrets, shell and extensions |
+| `skogai env` | read | Print the active agent, the repo, and resolved SkogAI paths and settings |
+| `skogai doctor [--strict]` | read | Check SkogAI paths, tools, the hub's mise, submodules, secrets, shell, plugins, agent and extensions |
 | `skogai commands [--usage]` | read | List built-in and discovered external skogai-* commands |
 | `skogai log runs [FLAGS]` | read | One compact JSON object per run in first-seen order |
 | `skogai log show <RUN>` | read | Print the raw JSONL events of one run (by full ID or unique prefix) |
+| `skogai plugin path <PLUGIN>` | read | Print the directory of a Claude Code plugin that ships with this skogai |
 | `skogai help [COMMAND]…` | read | Print the help of a built-in or external command |
 
 <!-- /commands -->
