@@ -837,11 +837,7 @@ fn usage_cli_completes_mounted_external_commands() {
 fn shipped_extension_specs_are_valid() {
     let tmp = tempdir().unwrap();
     let root = Path::new(env!("CARGO_MANIFEST_DIR"));
-    let dirs = [
-        examples_commands(),
-        root.join(".skogai/commands"),
-        root.join("plugins/skogai-events/cli"),
-    ];
+    let dirs = [examples_commands(), root.join(".skogai/commands")];
     let run = |args: &[&str]| {
         let out = isolated_cmd(tmp.path(), tmp.path())
             .env("SKOGAI_COMMANDS", std::env::join_paths(&dirs).unwrap())
@@ -863,7 +859,6 @@ fn shipped_extension_specs_are_valid() {
     assert_eq!(entry("demo")["spec"], "sidecar");
     assert_eq!(entry("greet")["effect"], "read");
     assert_eq!(entry("doctor")["effect"], "read");
-    // `events` itself reads, `events publish` writes: the worst one counts.
     assert_eq!(entry("events")["effect"], "write");
     // Unknown is left out, never reported as safe.
     assert!(entry("hello").get("effect").is_none());

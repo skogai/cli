@@ -2,6 +2,7 @@ pub mod commands;
 pub mod complete;
 pub mod doctor;
 pub mod env;
+pub mod events;
 pub mod help;
 pub mod log;
 pub mod manpage;
@@ -78,6 +79,11 @@ pub enum Command {
     /// Always prints JSONL, with or without --json, and never creates or changes the log.
     Log(log::LogArgs),
 
+    /// Log Claude Code sessions and publish them to the run log
+    ///
+    /// The skogai-events plugin runs `skogai events hook` for every hook event.
+    Events(events::EventsArgs),
+
     /// Find the Claude Code plugins that ship with this skogai
     ///
     /// The skogai marketplace runs `skogai plugin path` once per Claude Code session, so a
@@ -110,6 +116,7 @@ pub fn dispatch(cli: Cli) -> Result<ExitStatus, SkogaiError> {
         Command::Doctor(args) => doctor::run(&args, &ctx, &output),
         Command::Commands(args) => commands::run(&args, &ctx, &output),
         Command::Log(args) => log::run(&args, &ctx, &output),
+        Command::Events(args) => events::run(&args, &ctx, &output),
         Command::Plugin(args) => plugin::run(&args),
         Command::Help(args) => help::run(&args, &ctx, &output),
         Command::Complete(args) => complete::run(&args, &ctx),

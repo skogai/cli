@@ -1,7 +1,7 @@
 import type { Register } from 'claude-code'
 
 // The plain hooks in hooks.json do the acting, and each one writes a row to
-// the log with scripts/append-json.sh. This module only shows the event of
+// the log with `skogai events hook`. This module only shows the event of
 // the log's last row in the status line, when the `enabled` and
 // `status_line` mod settings are both on. `options` holds the userConfig
 // values from plugin.json, defaults filled in.

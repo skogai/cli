@@ -40,10 +40,9 @@ jobs:
       - name: Test scripts/install.sh offline
         run: sh scripts/test-install.sh
       - name: Test plugins/skogai-events
-        working-directory: plugins/skogai-events
         run: |
-          scripts/generate-hooks-json.sh --check
-          tests/run.sh
+          cargo build --locked
+          PATH="$PWD/target/debug:$PATH" plugins/skogai-events/tests/run.sh
       - name: Smoke check usage spec and manpage
         run: |
           cargo build --locked
