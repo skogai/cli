@@ -50,6 +50,9 @@ fn ends_mid_line(file: &mut File) -> io::Result<bool> {
     Ok(last != *b"\n")
 }
 
+    file.write_all(&text).map_err(|e| SkogaiError::io(path, e))
+}
+
 fn lock(file: &File, path: &Path) -> Result<(), SkogaiError> {
     let deadline = Instant::now() + LOCK_TIMEOUT;
     loop {
