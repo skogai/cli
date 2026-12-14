@@ -13,6 +13,7 @@ use crate::error::{ExitStatus, SkogaiError};
 /// Names reserved by the CLI that external `skogai-*` commands may never shadow.
 pub const RESERVED_COMMANDS: &[&str] = &[
     "usage", "manpage", "env", "doctor", "commands", "log", "events", "plugin", "help",
+    "usage", "manpage", "env", "doctor", "commands", "log", "plugin", "help",
 ];
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, JsonSchema)]
