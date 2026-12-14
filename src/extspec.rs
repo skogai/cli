@@ -246,7 +246,7 @@ fn exec_usage(exe: &Path) -> Option<String> {
         match child.try_wait() {
             Ok(Some(status)) => break status,
             Ok(None) if Instant::now() < deadline => {
-                std::thread::sleep(Duration::from_millis(10));
+                std::thread::sleep(Duration::from_millis(1));
             }
             _ => {
                 let _ = child.kill();

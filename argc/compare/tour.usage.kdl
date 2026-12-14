@@ -1,0 +1,84 @@
+// The CLI in ./tour, described for usage as well as usage can. Where the two cannot say the
+// same thing a comment says so; ./run probes both and writes RESULTS.md.
+name "tour"
+bin "tour"
+version "1.0.0"
+about "One small CLI that uses what usage can do; tour is the same CLI for argc"
+unknown_flags "error"
+flag "-v --verbose" count=#true global=#true help="Say more; repeat for more"
+flag "--color <when>" default="auto" global=#true help="When to use color" {
+    choices "auto" "always" "never"
+}
+
+cmd "deploy" help="Deploy services to an environment" effect="write" {
+    alias "ship" "d"
+    flag "--strategy <strategy>" default="rolling" help="How to replace the old version" {
+        choices "rolling" "blue-green"
+    }
+    flag "--replicas <n>" help="How many copies, 1 to 20" {
+        arg "<n>" validate="value matches '^[0-9]+$' && int(value) >= 1 && int(value) <= 20" validate_error="1 to 20" {
+            complete run="printf '1\\n3\\n5\\n'"
+        }
+    }
+    flag "--label <label>" var=#true delimiter="," help="Labels, comma-separated" {
+        choices "team" "urgent" "night"
+    }
+    // argc has no way to say that one option excludes another.
+    flag "--dry-run" conflicts="--force" help="Only print the plan"
+    flag "--force" help="Skip the checks"
+    arg "<env>" help="Where to" {
+        choices {
+            choice "dev" help="Your own"
+            choice "staging" help="Shared"
+            choice "prod" help="Customers"
+        }
+    }
+    arg "[service]..." help="Which services; they depend on the environment" {
+        complete run="case {{ words | shell_join | shell_quote }} in *\" prod \"*) printf 'web\\napi\\n' ;; *) printf 'web\\napi\\nsandbox\\n' ;; esac"
+    }
+}
+
+cmd "set" help="Set options, as key=value" effect="write" {
+    arg "<pair>..." help="Keys first, then the values that key takes" {
+        // No prefix, suffix or no-space control: every candidate is a whole word.
+        complete run="case {{ words[CURRENT] | shell_quote }} in level=*) printf 'level=debug\\nlevel=info\\nlevel=warn\\n' ;; format=*) printf 'format=text\\nformat=json\\n' ;; *) printf 'level=:How much to log\\nformat=:How to print\\n' ;; esac" descriptions=#true
+    }
+}
+
+cmd "build" help="Compile" effect="write" {
+    // No prefix options: -Dkey=value has to be -D key=value.
+    flag "-D <define>" var=#true help="Defines, as -D key or -D key=value" {
+        complete run="printf 'debug\\nopt=:What to optimise for\\nopt=speed\\nopt=size\\n'" descriptions=#true
+    }
+    flag "--range <from> <to>" help="Two values in one option"
+    flag "--follow <what>" require_equals=#true help="Needs the = form" {
+        choices "log" "tty"
+    }
+    flag "--config <file>" help="A TOML file" {
+        complete type="path:toml"
+    }
+    flag "--root <dir>" help="A directory"
+    arg "[toolchain]" sigil="+" help="Toolchain" {
+        choices "stable" "beta" "nightly"
+    }
+    // No base directory for path completion, so this completes from the working directory.
+    arg "[source]" help="A file, relative to --root" {
+        complete type="path:toml"
+    }
+}
+
+cmd "api" help="Talk to the service" {
+    flag "--token <token>" env="TOUR_TOKEN" required=#true help="Required, from here or TOUR_TOKEN"
+    flag "--retries <n>" default="3" help="Literal default"
+    flag "--jobs <n>" help="No computed default; the program has to work it out"
+    arg "[args]..." double_dash="automatic" help="Everything else, options included"
+}
+
+cmd "remote" help="Remote commands" subcommand_required=#true {
+    cmd "add" help="Add a remote" {
+        arg "<name>"
+    }
+    cmd "list" help="List remotes"
+}
+
+cmd "debug-dump" hide=#true help="Works but is never offered; argc cannot hide a command"

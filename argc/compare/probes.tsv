@@ -1,0 +1,38 @@
+# kind	what it shows	command line (last word is being typed; _ is an empty one)
+complete	commands and aliases	_
+complete	choices with descriptions	deploy _
+complete	candidates that depend on an earlier word	deploy prod _
+complete	the same, another value	deploy dev _
+complete	comma-separated list, typed values disappear	deploy --label team,_
+complete	comma-separated list after =	deploy --label=team,u
+complete	choices after =	deploy --strategy=b
+complete	suggestions for a validated number	deploy --replicas _
+complete	key of key=value	set _
+complete	value of key=value	set level=_
+complete	partial value of key=value	set level=w
+complete	prefix option	build -D_
+complete	value inside a prefix option	build -Dopt=_
+complete	toolchain-style symbol	build +_
+complete	file with an extension filter	build --config _
+complete	path relative to another option	build --root conf.d _
+complete	directories only	build --root _
+complete	option that needs =	build --fol
+complete	short flags	-
+complete	nested command	remote _
+accept	valid command line	deploy dev web --replicas 3
+accept	last allowed number	deploy dev --replicas 20
+reject	number out of range	deploy dev --replicas 21
+reject	not a number	deploy dev --replicas x
+reject	not one of the choices	deploy nowhere
+reject	computed choices, depending on another argument	deploy prod sandbox
+reject	one bad item in a list	deploy dev --label team,nope
+reject	missing argument	deploy
+reject	unknown option	deploy dev --nope
+reject	two options that exclude each other	deploy dev --dry-run --force
+reject	option that needs = given without	build --follow log
+reject	too few values for a two-value option	build --range 1
+reject	required option that the environment could have set	api get
+accept	everything after the first word passes through	api --token x get --any -thing
+accept	combined short flags	-vv deploy dev
+accept	prefix option	build -Ddebug -Dopt=size
+accept	default subcommand	remote

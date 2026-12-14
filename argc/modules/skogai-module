@@ -1,0 +1,329 @@
+#!/usr/bin/env bash
+# @describe Find, inspect, check, scaffold and package skogai modules
+#
+# A module is one argc script named skogai-<name>; its comment tags are its manifest:
+#   - @describe             what it is
+#   - @meta version         its version
+#   - @meta require-tools   what it needs on PATH, checked by argc before it runs
+#   - @meta effect          read, write or destructive, on the module or on a command
+#   - @env SKOGAI_<NAME>_*  its settings: default, choices, required (see `skogai config`)
+#   - @cmd, @option, @arg   its commands, what they accept, and what TAB offers
+# There is no other file to keep in step and nothing to register.
+# @meta version 0.1.0
+# @meta binname skogai module
+# @meta require-tools argc,jq,awk
+
+# shellcheck disable=SC2154 # argc_* are assigned by --argc-eval
+set -o pipefail
+ROOT="$(dirname "$(dirname "$(realpath "${BASH_SOURCE[0]}")")")"
+# shellcheck source=../lib/skogai.sh
+. "$ROOT/lib/skogai.sh"
+skogai_context
+
+# @cmd List modules, the layer each comes from, and what it may change
+# @meta effect read
+# @meta default-subcommand
+# @flag --json $SKOGAI_JSON                  Print JSON
+# @flag -a --all                             Also list the shadowed ones
+# @option --layer[env|local|config|system|path|shipped]  Only this layer
+# @option --effect[read|write|destructive]   Only modules that declare this effect or a lesser one
+ls_() {
+    local name layer path by rows="" effect about spec kind
+    while IFS=$'\t' read -r name layer path by; do
+        [[ -z $by || -n ${argc_all:-} ]] || continue
+        kind=foreign effect=- about=""
+        if skogai_is_argc "$path"; then
+            kind=argc
+            spec="$(argc --argc-export "$path" 2>/dev/null)" || { kind=broken spec=null; }
+            IFS=$'\t' read -r effect about < <(_summary <<<"$spec")
+        fi
+        [[ -z ${argc_effect:-} ]] || _at_most "$effect" "$argc_effect" || continue
+        rows+="$name"$'\t'"$layer"$'\t'"$kind"$'\t'"$effect"$'\t'"$about"$'\t'"$path"$'\t'"$by"$'\n'
+    done < <(skogai_modules "${argc_layer:-}")
+    if [[ -n ${argc_json:-} ]]; then
+        printf %s "$rows" | jq -Rn '[inputs | split("\t") | {name: .[0], layer: .[1], kind: .[2], effect: (if .[3] == "-" then null else .[3] end),
+            description: .[4], path: .[5], shadowed_by: (if .[6] == "" then null else .[6] end)}]'
+        return
+    fi
+    printf %s "$rows" | awk -F '\t' '{ printf "%-12s %-8s %-8s %-12s %s%s\n", $1, $2, $3, $4, ($5 == "" ? $6 : $5), ($7 == "" ? "" : " (shadowed by " $7 ")") }'
+}
+
+# @cmd Show a module's manifest: commands, settings, tools and effects, all read from its tags
+# @meta effect read
+# @flag --json $SKOGAI_JSON                  Print argc's full export
+# @arg name![`_choice_argc_module`]
+show() {
+    skogai_module_path "$argc_name"
+    local path="$REPLY" layer="$REPLY_LAYER" tool
+    [[ -z ${argc_json:-} ]] || { argc --argc-export "$path" && return; }
+    printf 'path     %s (%s)\n' "$path" "$layer"
+    argc --argc-export "$path" | jq -r '
+        def effect: .metadata.effect // "-";
+        def leaves($prefix): .subcommands[] | ($prefix + .name) as $n | (if .subcommands == [] then "  \($n)\t\(effect)\t\(.describe | split("\n")[0])" else leaves($n + " ") end);
+        "about    \(.describe | split("\n")[0])", "version  \(.version // "-")", "effect   \(effect)",
+        (if .subcommands == [] then empty else "commands", leaves("") end),
+        ([.envs[] | select(.inherited | not)] | if . == [] then empty else "settings", (.[]
+            | "  \(.id)\t\(if .default.type == "Value" then "=" + .default.value elif .required then "required" else "-" end)\t\(.describe)"
+              + (if .choice.type == "Values" then " [\(.choice.data | join(", "))]" else "" end)) end)' |
+        awk -F '\t' 'NF > 1 { printf "%-28s %-12s %s\n", $1, $2, $3; next } { print }'
+    while read -r tool; do
+        printf 'tool     %s (%s)\n' "$tool" "$(type -P "$tool" || echo missing)"
+    done < <(argc --argc-export "$path" | jq -r '[.. | objects | .require_tools? // empty | .[]] | unique[]')
+}
+
+# @cmd Print the path of a module
+# @meta effect read
+# @arg name![`_choice_module`]
+which() {
+    skogai_module_path "$argc_name"
+    printf '%s\n' "$REPLY"
+}
+
+# @cmd Scaffold a module; it runs and completes right away
+# @meta effect write
+# @option --layer[=local|config|system]      Whose commands/ directory it goes in
+# @option --effect[=read|write|destructive]  What the commands may do; edit per command later
+# @option --command*,                        Commands to start with; none makes a single-purpose module
+# @option --describe <TEXT>                  One line saying what it is
+# @flag --dry-run                            Print the module instead of writing it
+# @arg name![`_valid_name`]                  Lowercase letters, digits and dashes
+new() {
+    local dir file key="SKOGAI_${argc_name^^}" cmd
+    case "$argc_layer" in
+    local) dir="$SKOGAI_LOCAL_DIR/commands" ;;
+    config) dir="$SKOGAI_CONFIG_DIR/commands" ;;
+    system) dir="$SKOGAI_SYSTEM_DIR/commands" ;;
+    esac
+    for cmd in "${argc_command[@]}"; do
+        [[ $cmd =~ ^[a-z][a-z0-9-]*$ ]] || skogai_die 2 "bad command name: $cmd"
+    done
+    file="$dir/skogai-$argc_name"
+    [[ -z ${argc_dry_run:-} ]] || { _scaffold "${key//-/_}" && return; }
+    [[ ! -e $file ]] || skogai_die 2 "already exists: $file"
+    mkdir -p "$dir" && _scaffold "${key//-/_}" >"$file" && chmod +x "$file" || skogai_die 4 "cannot write $file"
+    printf '%s\n' "$file"
+}
+
+# argc does not know about heredocs: a line starting `# @` in one would become a tag of this
+# script, and a `main() {` its main function. Templates start those lines with %% and $().
+_scaffold() { _template "$1" | sed 's/^%%/#/'; }
+
+_template() {
+    local key="$1" cmd
+    cat <<EOF
+#!/usr/bin/env bash
+%% @describe ${argc_describe:-The $argc_name module}
+%% @meta version 0.1.0
+%% @meta binname skogai $argc_name
+%% @meta effect $argc_effect
+%% @env ${key}_STYLE[=plain|loud]  How results are printed
+
+# shellcheck disable=SC2154 # argc_* are assigned by --argc-eval
+set -o pipefail
+
+EOF
+    for cmd in "${argc_command[@]}"; do
+        cat <<EOF
+%% @cmd TODO say what $cmd does
+%% @meta effect $argc_effect
+%% @arg name[?\`_choice_name\`]  TODO say what it is
+${cmd}_() {
+    _say "$cmd \${argc_name:-}"
+}
+
+EOF
+    done
+    if [[ ${#argc_command[@]} -eq 0 ]]; then
+        cat <<EOF
+%% @arg name[?\`_choice_name\`]  TODO say what it is
+$()main() {
+    _say "$argc_name \${argc_name:-}"
+}
+
+EOF
+    fi
+    cat <<EOF
+_say() {
+    [[ \$${key}_STYLE == loud ]] && echo "\${1^^}" || echo "\$1"
+}
+
+# One candidate per line: value, tab, description. Runs on every TAB, so keep it read-only and
+# fast. Drop the \`?\` in the tag and argc also rejects anything that is not listed here.
+_choice_name() {
+    printf 'world\tEveryone\n'
+}
+
+eval "\$(argc --argc-eval "\$0" "\$@")"
+EOF
+}
+
+# @cmd Check modules against what a skogai module has to be
+#
+# One line per finding: module, error or warn, message. The exit code is 0 unless --strict.
+# @meta effect read
+# @flag --strict                             Exit with code 3 if there is an error
+# @arg module*[?`_choice_argc_module`] <NAME|FILE>  Names or files, every argc module if omitted
+check() {
+    local module path findings="" found layer by
+    if [[ ${#argc_module[@]} -eq 0 ]]; then
+        while IFS=$'\t' read -r module layer path by; do
+            [[ -z $by ]] && skogai_is_argc "$path" && findings+="$(_check "$module" "$path")"$'\n'
+        done < <(skogai_modules)
+    fi
+    for module in "${argc_module[@]}"; do
+        if [[ $module == */* ]]; then
+            [[ -f $module ]] || skogai_die 2 "no such file: $module"
+            path="$module" module="${module##*/skogai-}"
+        elif skogai_module_path "$module"; then
+            path="$REPLY"
+        else
+            skogai_die 2 "no such module: $module"
+        fi
+        findings+="$(_check "$module" "$path")"$'\n'
+    done
+    found="$(grep -v '^$' <<<"$findings")" && printf '%s\n' "$found"
+    [[ -z ${argc_strict:-} || $findings != *$'\terror\t'* ]] || exit 3
+}
+
+_check() {
+    local name="$1" path="$2" spec line key="${1^^}"
+    _found() { printf '%s\t%s\t%s\n' "$name" "$1" "$2"; }
+    [[ $name =~ ^[a-z][a-z0-9-]*$ ]] || _found error "the name must match ^[a-z][a-z0-9-]*\$ and the file be called skogai-<name>"
+    [[ $SKOGAI_RESERVED != *" $name "* ]] || _found error "$name is a built-in, so this module can never run"
+    [[ -x $path ]] || _found error "not executable: $path"
+    bash -n "$path" 2>/dev/null || _found error "bash cannot parse it"
+    skogai_is_argc "$path" || { _found error "not an argc script" && return; }
+    spec="$(argc --argc-export "$path" 2>&1)" || { _found error "argc cannot parse it: ${spec%%$'\n'*}" && return; }
+    # argc reads `=80[`fn`]` as the literal default "80[`fn`]": a default and computed choices
+    # cannot be combined, and nothing says so.
+    while IFS= read -r line; do _found "${line%%$'\t'*}" "${line#*$'\t'}"; done < <(jq -r --arg key "SKOGAI_${key//-/_}_" '
+        .metadata.effect as $module_effect |
+        def effects: ["read", "write", "destructive"];
+        def walk_commands($path): {path: $path, cmd: .}, (.subcommands[] | walk_commands($path + [.name]));
+        (if .describe == "" then "error\tno @describe, so help and completion list it without a description" else empty end),
+        (.envs[] | select(.id | startswith("SKOGAI_")) | select(.id | startswith($key) | not)
+            | select(.id | test("^SKOGAI(_(LOCAL|CONFIG|STATE|SYSTEM)_DIR|_COMMANDS|_LOG|_JSON)?$") | not)
+            | "error\tsetting \(.id) must start with \($key)"),
+        (walk_commands([]) | (.path | join(" ")) as $at | .cmd
+            | (if .metadata.effect and (.metadata.effect as $e | effects | index($e) | not) then "error\t\($at): effect \(.metadata.effect) is not read, write or destructive" else empty end),
+              (if .subcommands == [] and .metadata.effect == null and $module_effect == null then "warn\t\(if $at == "" then "the module" else $at end): no @meta effect, so an agent cannot tell if it is safe" else empty end),
+              (if .describe == "" and $at != "" then "warn\t\($at): no description" else empty end),
+              ((.flag_options + .positionals + .envs)[] | select(.default.type == "Value" and (.default.value | test("\\[.*`")))
+                | "error\t\($at) \(.id): argc took \(.default.value) as the default; a default and `choice functions` cannot be combined")),
+        ([.. | objects | .require_tools? // empty | .[]] | unique[] | "tool\t\(.)")' <<<"$spec" | while IFS=$'\t' read -r level text; do
+        if [[ $level != tool ]]; then
+            printf '%s\t%s\n' "$level" "$text"
+        elif ! type -P "$text" >/dev/null; then printf 'warn\t%s is not on PATH\n' "$text"; fi
+    done)
+    # A recipe is a bash function, so one called `test` or `read` replaces the builtin that
+    # argc's generated code uses. argc's own way out is a trailing underscore: test_().
+    while read -r line; do
+        [[ $(type -t "$line") == builtin ]] && _found error "$line() shadows a bash builtin; name it ${line}_() and the command is still $line"
+    done < <(jq -r '.. | objects | .command_fn? // empty' <<<"$spec" | sort -u)
+    return 0
+}
+
+# @cmd Print the usage spec (KDL) of modules, translated from their tags
+#
+# This is the bridge to the Rust skogai and to every `usage` command: the sidecar that --write
+# leaves next to a module gives it help and completion there too.
+# @meta effect read
+# @flag --all                                Every active module, for `mount`
+# @flag --write                              Write skogai-<name>.usage.kdl next to each module instead
+# @arg module*[`_choice_argc_module`]
+kdl() {
+    local name layer path by
+    local -a names=("${argc_module[@]}")
+    if [[ -n ${argc_all:-} ]]; then
+        while IFS=$'\t' read -r name layer path by; do
+            [[ -n $by ]] || names+=("$name")
+        done < <(skogai_modules)
+    fi
+    [[ ${#names[@]} -gt 0 ]] || skogai_die 2 "name a module, or use --all"
+    for name in "${names[@]}"; do
+        skogai_module_path "$name" && path="$REPLY"
+        if [[ -n ${argc_write:-} ]]; then
+            skogai_is_argc "$path" || continue
+            _kdl "$name" "$path" >"$path.usage.kdl" || skogai_die 4 "cannot write $path.usage.kdl"
+            printf '%s\n' "$path.usage.kdl"
+        elif skogai_is_argc "$path"; then
+            _kdl "$name" "$path"
+        elif [[ -f $path.usage.kdl ]]; then
+            cat "$path.usage.kdl"
+        else
+            printf 'cmd %s help="External command (no usage spec)" {\n    arg "[ARGS]…" required=#false var=#true\n}\n' "$name"
+        fi
+    done
+}
+
+_kdl() {
+    argc --argc-export "$2" | jq -r -L "$ROOT/lib" --arg name "$1" -f "$ROOT/lib/argc-to-usage.jq"
+}
+
+# @cmd Complete a module's command line, as value:description lines
+#
+# What the specs printed by `kdl` call at TAB time.
+# @meta effect read
+# @arg module![`_choice_argc_module`]
+# @arg word~                                 The whole line; words up to the module are ignored
+complete_() {
+    local -a words=("${argc_word[@]}")
+    while [[ ${#words[@]} -gt 1 && ${words[0]} != "$argc_module" ]]; do words=("${words[@]:1}"); done
+    skogai_module_path "$argc_module"
+    skogai_complete usage "$REPLY" "skogai-$argc_module" "${words[@]:1}"
+}
+
+# @cmd Package a module so it runs without argc, with its man pages
+# @meta effect write
+# @arg module![`_choice_argc_module`]
+# @arg dir=dist <DIR>                        Where bin/ and man/man1/ go
+build() {
+    skogai_module_path "$argc_module"
+    mkdir -p "$argc_dir/bin" "$argc_dir/man/man1" || skogai_die 4 "cannot write $argc_dir"
+    argc --argc-build "$REPLY" "$argc_dir/bin/skogai-$argc_module" || exit 1
+    argc --argc-mangen "$REPLY" "$argc_dir/man/man1" >/dev/null || exit 1
+    printf '%s\n' "$argc_dir/bin/skogai-$argc_module"
+}
+
+# --- choices -----------------------------------------------------------------
+
+_choice_module() {
+    skogai_modules | awk -F '\t' '$4 == "" { print $1 "\t/color:magenta\t" $2 " " $3 }'
+}
+
+_choice_argc_module() {
+    local name layer path by
+    while IFS=$'\t' read -r name layer path by; do
+        [[ -z $by ]] && skogai_is_argc "$path" && printf '%s\t/color:magenta\t%s %s\n' "$name" "$layer" "$path"
+    done < <(skogai_modules)
+    # `check` also takes a file, so a word with a slash in it is completed as a path.
+    [[ ${ARGC_CWORD:-} != */* ]] || printf '__argc_value=path\n'
+}
+
+_valid_name() {
+    if [[ -n ${ARGC_COMPGEN:-} ]]; then return; fi
+    if [[ ! $argc_name =~ ^[a-z][a-z0-9-]*$ ]]; then
+        echo 'a name matching ^[a-z][a-z0-9-]*$'
+    elif [[ $SKOGAI_RESERVED == *" $argc_name "* ]]; then
+        echo 'a name that is not a built-in'
+    else
+        printf '%s\n' "$argc_name"
+    fi
+}
+
+# --- helpers -----------------------------------------------------------------
+
+# The worst any command may do, and the first line of the description.
+_summary() {
+    jq -r -L "$ROOT/lib" 'include "effects";
+        if . == null then "-\targc cannot parse it" else "\(worst_effect // "-")\t\(.describe | split("\n")[0])" end'
+}
+
+_at_most() {
+    local rank=" read write destructive"
+    [[ " $SKOGAI_EFFECTS " == *" $1 "* ]] || return 1
+    rank="${rank%% "$2"*} $2"
+    [[ "$rank " == *" $1 "* ]]
+}
+
+eval "$(argc --argc-eval "$0" "$@")"
