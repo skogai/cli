@@ -587,7 +587,8 @@ dependencies = [
 
 [[package]]
 name = "skogai"
-version = "0.7.0",
+version = "0.7.1"
+dependencies = [
  "clap",
  "jiff",
  "schemars",

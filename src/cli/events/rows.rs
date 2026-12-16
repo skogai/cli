@@ -50,21 +50,6 @@ fn ends_mid_line(file: &mut File) -> io::Result<bool> {
     Ok(last != *b"\n")
 }
 
-    file.write_all(&text).map_err(|e| SkogaiError::io(path, e))
-}
-
-/// A writer that was killed leaves half a row. The next row starts on its own line, so only
-/// the broken one is lost; skogai-runner does the same.
-fn ends_mid_line(file: &mut File) -> io::Result<bool> {
-    if file.metadata()?.len() == 0 {
-        return Ok(false);
-    }
-    file.seek(SeekFrom::End(-1))?;
-    let mut last = [0];
-    file.read_exact(&mut last)?;
-    Ok(last != *b"\n")
-}
-
 fn lock(file: &File, path: &Path) -> Result<(), SkogaiError> {
     let deadline = Instant::now() + LOCK_TIMEOUT;
     loop {

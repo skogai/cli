@@ -6,7 +6,13 @@ Entries before 0.2.0 were reconstructed from git history.
 
 ## [Unreleased]
 
-## [0.7.0] - 2026-12-14
+## [0.7.1] - 2026-12-16
+
+### Fixed
+
+- The build. Merging rebased copies of the 0.6.0 and 0.7.0 commits left a duplicate function in `src/cli/events/rows.rs`, a duplicate `RESERVED_COMMANDS` row, a broken `Cargo.lock` entry and a duplicate `FEATURES.md` row, so CI failed and 0.7.0 was never tagged or released. 0.7.1 is the first release with the 0.7.0 changes below.
+
+## [0.7.0] - 2026-12-14 [UNRELEASED]
 
 ### Added
 
@@ -182,9 +188,8 @@ The `skogai` binary, usage spec, man page and skill are unchanged from 0.1.3. Th
 
 - First release: the `skogai` CLI scaffold with its usage spec, and the signed packslip release workflow.
 
-[Unreleased]: https://github.com/skogai/cli/compare/v0.7.0...HEAD
-[0.7.0]: https://github.com/skogai/cli/compare/v0.6.0...v0.7.0
-[Unreleased]: https://github.com/skogai/cli/compare/v0.6.0...HEAD
+[Unreleased]: https://github.com/skogai/cli/compare/v0.7.1...HEAD
+[0.7.1]: https://github.com/skogai/cli/compare/v0.6.0...v0.7.1
 [0.6.0]: https://github.com/skogai/cli/compare/v0.5.4...v0.6.0
 [0.5.4]: https://github.com/skogai/cli/compare/v0.5.3...v0.5.4
 [0.5.3]: https://github.com/skogai/cli/compare/v0.5.2...v0.5.3

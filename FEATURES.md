@@ -35,7 +35,6 @@ One binary that humans and agents use the same way. mise installs it from signed
 | Release | `scripts/install.sh [--claude]`: install or update from a release without mise, sha256 checked against the packslip manifest; `--claude` adds the skill for Claude Code cloud containers | Done; no Sigstore signature check (mise does that) | `scripts/install.sh` |
 | Release | Agent skill `skills/skogai` shipped as a packslip resource | Done; its command table is generated | `skills/skogai/SKILL.md` |
 | Plugins | Claude Code marketplace in this repo (`.claude-plugin/marketplace.json`); `plugins/skogai-events` logs sessions and publishes one run per session to `run.jsonl` | Done. `skogai plugin path <name>` finds a plugin beside the binary, so plugins follow the installed version | `plugins/`, `src/cli/plugin.rs` |
-| Plugins | Claude Code marketplace in this repo (`.claude-plugin/marketplace.json`); `plugins/skogai-events` logs sessions and publishes one run per session to `run.jsonl` | Done as a bash prototype. `skogai plugin path <name>` finds a plugin beside the binary, so plugins follow the installed version | `plugins/`, `src/cli/plugin.rs` |
 | Infra | `fs::atomic_write` (temp file + rename, keeps the file mode, skips identical content) | Built and tested, used by nothing yet. It is groundwork for write commands | `src/fs.rs` |
 
 ## What has to keep working
