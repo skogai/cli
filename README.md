@@ -57,7 +57,7 @@ All commands support `--json` (`SKOGAI_JSON`), `-q/--quiet`, `-v/--verbose`, and
 | `skogai events publish [FLAGS]` | write | Summarize a session into the run log, with a reference to its detailed rows |
 | `skogai events expand <RUN>` | read | Print the detailed rows a published run refers to |
 | `skogai plugin path <PLUGIN>` | read | Print the directory of a Claude Code plugin that ships with this skogai |
-| `skogai install [VERSION]` | write | Install or update skogai through mise, globally, without waiting on mise's caches |
+| `skogai update [--dry-run] [VERSION]` | write | Update skogai, the hub and every module that installs something |
 | `skogai smallhours [ARGS]…` | destructive | Run the SmallHours CLI for game development and testing |
 | `skogai help [COMMAND]…` | read | Print the help of a built-in or external command |
 

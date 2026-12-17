@@ -6,6 +6,12 @@ Entries before 0.2.0 were reconstructed from git history.
 
 ## [Unreleased]
 
+## [0.11.0] - 2026-12-17
+
+### Changed
+
+- `skogai install` is now `skogai update [VERSION] [--dry-run]`, and it updates everything, not only skogai. In order, stopping at the first step that fails: skogai itself through `mise use --global` past mise's caches (as `install` did); `git submodule update --init` for hub submodules that are not checked out yet, leaving checked-out ones where they are; `mise install` in the hub; then `skogai <name> install` for every external command whose spec has an `install` verb, such as `skogai herdr install`. `--dry-run` prints the steps without running them.
+
 ## [0.10.0] - 2026-12-17
 
 ### Added
@@ -224,7 +230,8 @@ The `skogai` binary, usage spec, man page and skill are unchanged from 0.1.3. Th
 
 - First release: the `skogai` CLI scaffold with its usage spec, and the signed packslip release workflow.
 
-[Unreleased]: https://github.com/skogai/cli/compare/v0.10.0...HEAD
+[Unreleased]: https://github.com/skogai/cli/compare/v0.11.0...HEAD
+[0.11.0]: https://github.com/skogai/cli/compare/v0.10.0...v0.11.0
 [0.10.0]: https://github.com/skogai/cli/compare/v0.9.1...v0.10.0
 [0.9.1]: https://github.com/skogai/cli/compare/v0.9.0...v0.9.1
 [0.9.0]: https://github.com/skogai/cli/compare/v0.8.1...v0.9.0

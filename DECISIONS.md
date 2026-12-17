@@ -107,3 +107,7 @@ Owner chose this after comparing both engines on the same CLI (`.skogai/docs/usa
 ## 2026-12-17 Only CI tags releases
 
 Owner: "ci works". `mise run bump` only edits `Cargo.toml`, `Cargo.lock` and `CHANGELOG.md`; it no longer commits, tags or pushes, so a laptop and a cloud session release the same way and nothing tags a commit `ci` hasn't passed. `mise run release:watch` follows the push to the published release, and a pre-push hook runs `mise run check`, after two days in which every master commit failed `ci` and nobody saw it. The hub excludes `packslip:github.com/skogai/cli` from mise's `minimum_release_age`: it is our own signed release, and the 24h default kept the hub a release behind. `doctor --fix` (running `mise up` for the hub) still waits for the write-command conventions.
+
+## 2026-12-17 `skogai update` installs everything
+
+Owner: "change skogai install overall to simply call skogai update instead and run and install all things needed". `skogai install` became `skogai update`: skogai through mise (still not a self-update, see "Installs and updates stay outside the binary"), then the hub's missing submodules and `mise install`, then every external command's `install` verb. A module joins the update by offering an `install` verb; the CLI keeps no list of them. Submodules that are already checked out are not reset to the hub's gitlink, so a submodule on a branch ahead of the hub keeps its work.

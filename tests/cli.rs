@@ -1316,27 +1316,122 @@ fn smallhours_forwards_arguments_streams_and_exit_code() {
 }
 
 #[cfg(unix)]
-#[test]
-fn install_runs_mise_use_global_past_caches() {
+fn update_fixture(tmp: &Path) -> (PathBuf, PathBuf, PathBuf) {
     use std::os::unix::fs::PermissionsExt;
 
-    let tmp = tempdir().unwrap();
-    let executable = tmp.path().join("mise");
+    let bin = tmp.join("bin");
+    let commands = tmp.join("commands");
+    let hub = tmp.join("hub");
+    for dir in [&bin, &commands, &hub.join(".skogai/config")] {
+        fs::create_dir_all(dir).unwrap();
+    }
+    fs::write(hub.join(".skogai/config/mise.toml"), "").unwrap();
+    let scripts = [
+        (
+            bin.join("mise"),
+            "#!/bin/sh\necho \"mise ${PWD##*/} <$MISE_FETCH_REMOTE_VERSIONS_CACHE> $*\" >> \"$LOG\"\n[ \"$1\" = install ] && exit \"${MISE_INSTALL_RC:-0}\"\nexit 0\n",
+        ),
+        (
+            commands.join("skogai-demo"),
+            "#!/bin/sh\necho \"demo $* hub=$SKOGAI\" >> \"$LOG\"\n",
+        ),
+        (
+            commands.join("skogai-plain"),
+            "#!/bin/sh\necho \"plain $*\" >> \"$LOG\"\n",
+        ),
+    ];
+    for (path, body) in scripts {
+        fs::write(&path, body).unwrap();
+        fs::set_permissions(&path, fs::Permissions::from_mode(0o755)).unwrap();
+    }
     fs::write(
-        &executable,
-        "#!/bin/sh\nprintf '<%s>\\n' \"$MISE_FETCH_REMOTE_VERSIONS_CACHE\" \"$@\"\nexit 5\n",
+        commands.join("skogai-demo.usage.kdl"),
+        "cmd demo {\n    cmd install effect=write\n}\n",
     )
     .unwrap();
-    fs::set_permissions(&executable, fs::Permissions::from_mode(0o755)).unwrap();
+    fs::write(
+        commands.join("skogai-plain.usage.kdl"),
+        "cmd plain {\n    cmd check effect=read\n}\n",
+    )
+    .unwrap();
+    (bin, commands, hub)
+}
+
+#[cfg(unix)]
+#[test]
+fn update_runs_self_hub_and_module_installs_in_order() {
+    let tmp = tempdir().unwrap();
+    let (bin, commands, hub) = update_fixture(tmp.path());
+    let log = tmp.path().join("log");
 
     let out = isolated_cmd(tmp.path(), tmp.path())
-        .env("PATH", tmp.path())
-        .args(["install"])
+        .env("PATH", &bin)
+        .env("LOG", &log)
+        .env("SKOGAI", &hub)
+        .env("SKOGAI_COMMANDS", &commands)
+        .args(["update"])
         .output()
         .unwrap();
-    assert_eq!(out.status.code(), Some(5));
+    assert_eq!(out.status.code(), Some(0), "{}", stderr_str(&out));
+    let hub_name = hub.display();
     assert_eq!(
-        stdout_str(&out),
-        "<0>\n<use>\n<--global>\n<--minimum-release-age>\n<0s>\n<packslip:github.com/skogai/cli@latest>\n"
+        fs::read_to_string(&log).unwrap(),
+        format!(
+            "mise {} <0> use --global --minimum-release-age 0s packslip:github.com/skogai/cli@latest\n\
+             mise hub <> install\n\
+             demo install hub={hub_name}\n",
+            tmp.path().file_name().unwrap().to_str().unwrap()
+        )
     );
+    let err = stderr_str(&out);
+    assert!(err.contains("# skogai demo install"), "{err}");
+    assert!(
+        !err.contains("plain"),
+        "a command without install is skipped: {err}"
+    );
+}
+
+#[cfg(unix)]
+#[test]
+fn update_stops_at_the_first_failing_step() {
+    let tmp = tempdir().unwrap();
+    let (bin, commands, hub) = update_fixture(tmp.path());
+    let log = tmp.path().join("log");
+
+    let out = isolated_cmd(tmp.path(), tmp.path())
+        .env("PATH", &bin)
+        .env("LOG", &log)
+        .env("MISE_INSTALL_RC", "7")
+        .env("SKOGAI", &hub)
+        .env("SKOGAI_COMMANDS", &commands)
+        .args(["update"])
+        .output()
+        .unwrap();
+    assert_eq!(out.status.code(), Some(7));
+    assert!(!fs::read_to_string(&log).unwrap().contains("demo"));
+}
+
+#[cfg(unix)]
+#[test]
+fn update_dry_run_lists_steps_and_runs_nothing() {
+    let tmp = tempdir().unwrap();
+    let (bin, commands, hub) = update_fixture(tmp.path());
+    let log = tmp.path().join("log");
+
+    let out = isolated_cmd(tmp.path(), tmp.path())
+        .env("PATH", &bin)
+        .env("LOG", &log)
+        .env("SKOGAI", &hub)
+        .env("SKOGAI_COMMANDS", &commands)
+        .args(["update", "--dry-run", "1.2.3"])
+        .output()
+        .unwrap();
+    assert_eq!(out.status.code(), Some(0));
+    assert!(!log.exists());
+    let err = stderr_str(&out);
+    assert!(
+        err.contains("packslip:github.com/skogai/cli@1.2.3"),
+        "{err}"
+    );
+    assert!(err.contains("install\n# skogai demo install"), "{err}");
 }

@@ -4,12 +4,12 @@ pub mod doctor;
 pub mod env;
 pub mod events;
 pub mod help;
-pub mod install;
 pub mod log;
 pub mod manpage;
 pub mod plugin;
 pub mod smallhours;
 pub mod spec;
+pub mod update;
 pub mod usage;
 
 use std::ffi::OsString;
@@ -93,12 +93,14 @@ pub enum Command {
     /// plugin follows the installed skogai.
     Plugin(plugin::PluginArgs),
 
-    /// Install or update skogai through mise, globally, without waiting on mise's caches
+    /// Update skogai, the hub and every module that installs something
     ///
-    /// Runs `mise use --global --minimum-release-age 0s packslip:github.com/skogai/cli@VERSION`
-    /// with `MISE_FETCH_REMOTE_VERSIONS_CACHE=0`, so a release from minutes ago is picked up from
-    /// any directory. Without mise, run `scripts/install.sh` again instead.
-    Install(install::InstallArgs),
+    /// In order, stopping at the first step that fails: `mise use --global` for skogai past
+    /// mise's version cache and release-age hold; `git submodule update --init` for the hub's
+    /// submodules not checked out yet; `mise install` in the hub; then `skogai <name> install`
+    /// for every external command whose spec has an `install` verb. Without mise, run
+    /// `scripts/install.sh` again instead.
+    Update(update::UpdateArgs),
 
     /// Run the SmallHours CLI for game development and testing
     #[command(disable_help_flag = true, disable_version_flag = true)]
@@ -132,7 +134,7 @@ pub fn dispatch(cli: Cli) -> Result<ExitStatus, SkogaiError> {
         Command::Log(args) => log::run(&args, &ctx, &output),
         Command::Events(args) => events::run(&args, &ctx, &output),
         Command::Plugin(args) => plugin::run(&args),
-        Command::Install(args) => install::run(&args),
+        Command::Update(args) => update::run(&args, &ctx),
         Command::Smallhours(args) => smallhours::run(&args),
         Command::Help(args) => help::run(&args, &ctx, &output),
         Command::Complete(args) => complete::run(&args, &ctx),

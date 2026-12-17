@@ -884,24 +884,27 @@ Print the directory of a Claude Code plugin that ships with this skogai
 claude --plugin-dir "$(skogai plugin path skogai-events)"
 ```
 
-## `skogai install`
+## `skogai update`
 
-- **Usage:** `skogai install [VERSION]`
+- **Usage:** `skogai update [--dry-run] [VERSION]`
 - **Effect:** modifies state
-- **Source code:** [`src/cli/install.rs`](https://github.com/skogai/cli/blob/master/src/cli/install.rs)
+- **Source code:** [`src/cli/update.rs`](https://github.com/skogai/cli/blob/master/src/cli/update.rs)
 
-Install or update skogai through mise, globally, without waiting on mise's caches
+Update skogai, the hub and every module that installs something
 
-Runs `mise use --global --minimum-release-age 0s packslip:github.com/skogai/cli@VERSION` with `MISE_FETCH_REMOTE_VERSIONS_CACHE=0`, so a release from minutes ago is picked up from any directory. Without mise, run `scripts/install.sh` again instead.
+In order, stopping at the first step that fails: `mise use --global` for skogai past mise's version cache and release-age hold; `git submodule update --init` for the hub's submodules not checked out yet; `mise install` in the hub; then `skogai <name> install` for every external command whose spec has an `install` verb. Without mise, run `scripts/install.sh` again instead.
 
 ### Arguments
-- **``** — The version to install and pin in mise's global config
+- **``** — The skogai version to install and pin in mise's global config
 
   **Default:** `latest`
 
+### Flags
+- **`--dry-run`** — Print the steps without running them
+
 ### Output Formats
 
-- **`text`** (default) — Output from mise
+- **`text`** (default) — Output from each step; the step itself goes to stderr as `# <command>`
 
   **Framing:** `text`
 
@@ -910,19 +913,25 @@ Runs `mise use --global --minimum-release-age 0s packslip:github.com/skogai/cli@
 | Code | Meaning |
 | ---- | ------- |
 | `0` | Success, or pure check produced a verdict |
-| `1` | mise missing, or a mise error |
+| `1` | mise or git missing, or a step failed with 1 |
 | `2` | Usage error, bad arguments, or unknown command |
 | `3` | Policy, contract, or strict check rejection |
-| `4` | Could not launch mise |
+| `4` | Could not launch a step |
 
 ### Examples
 
-**Update to the release published minutes ago**
+**Update skogai, the hub and every module install**
 
-mise's exit code is passed through.
+The first failing step's exit code is passed through.
 
 ```sh
-skogai install && skogai --version
+skogai update && skogai --version
+```
+
+**List the steps without running them**
+
+```sh
+skogai update --dry-run
 ```
 
 ## `skogai smallhours`
