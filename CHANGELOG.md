@@ -6,6 +6,12 @@ Entries before 0.2.0 were reconstructed from git history.
 
 ## [Unreleased]
 
+## [0.9.1] - 2026-12-17
+
+### Fixed
+
+- `release:watch` ends with an update command that sees the new release: mise caches its version list for an hour, so a plain `mise up` right after a release kept the previous version.
+
 ## [0.9.0] - 2026-12-17
 
 ### Added
@@ -212,7 +218,8 @@ The `skogai` binary, usage spec, man page and skill are unchanged from 0.1.3. Th
 
 - First release: the `skogai` CLI scaffold with its usage spec, and the signed packslip release workflow.
 
-[Unreleased]: https://github.com/skogai/cli/compare/v0.9.0...HEAD
+[Unreleased]: https://github.com/skogai/cli/compare/v0.9.1...HEAD
+[0.9.1]: https://github.com/skogai/cli/compare/v0.9.0...v0.9.1
 [0.9.0]: https://github.com/skogai/cli/compare/v0.8.1...v0.9.0
 [0.8.1]: https://github.com/skogai/cli/compare/v0.8.0...v0.8.1
 [0.8.0]: https://github.com/skogai/cli/compare/v0.7.1...v0.8.0

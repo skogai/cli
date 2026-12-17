@@ -52,4 +52,5 @@ id=$(poll 180 run_id release.yml --branch "$tag") || fail "no release.yml run fo
 gh run watch "$id" --exit-status --interval 15 >/dev/null || fail "release.yml failed for $tag: gh run view $id --log-failed"
 say "released $tag; smoke-testing it"
 scripts/smoke-release.sh "$tag"
-say "$tag is out. Update the hub: cd \"\$SKOGAI\" && mise up packslip:github.com/skogai/cli"
+# mise caches remote versions for an hour, so right after a release it needs the cache off.
+say "$tag is out. Update the hub: cd \"\$SKOGAI\" && MISE_FETCH_REMOTE_VERSIONS_CACHE=0 mise up packslip:github.com/skogai/cli"
