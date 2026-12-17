@@ -31,6 +31,8 @@ jobs:
         with:
           install_args: usage
       - run: usage --version
+      - name: Check the version has its CHANGELOG.md section
+        run: sh scripts/check-version.sh
       - name: Check formatting
         run: cargo fmt --all -- --check
       - name: Run clippy

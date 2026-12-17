@@ -37,7 +37,11 @@ run = 'dir=$(dirname "$(cargo build --quiet --message-format=json | jq -r "selec
 
 [tasks.check]
 description = "Run lint and test suite"
-depends = ["lint", "test", "test:install", "test:plugin", "test:spec-floor"]
+depends = ["lint", "test", "test:install", "test:plugin", "test:spec-floor", "test:version"]
+
+[tasks."test:version"]
+description = "Check the Cargo.toml version has its CHANGELOG.md section"
+run = "scripts/check-version.sh"
 
 [tasks."argc:check"]
 description = "Lint and test the argc edition in argc/ (needs argc, jq, bats, shellcheck, shfmt)"

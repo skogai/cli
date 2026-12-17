@@ -6,6 +6,12 @@ Entries before 0.2.0 were reconstructed from git history.
 
 ## [Unreleased]
 
+## [0.8.1] - 2026-12-17
+
+### Fixed
+
+- A version bump without its `CHANGELOG.md` section now fails at commit time (hk pre-commit), in `mise run check` and in CI, instead of later in `tag-release.yml` after the push. `scripts/check-version.sh` requires the `Cargo.toml` version to equal the newest `## [X.Y.Z]` heading.
+
 ## [0.8.0] - 2026-12-17
 
 ### Added
@@ -194,7 +200,8 @@ The `skogai` binary, usage spec, man page and skill are unchanged from 0.1.3. Th
 
 - First release: the `skogai` CLI scaffold with its usage spec, and the signed packslip release workflow.
 
-[Unreleased]: https://github.com/skogai/cli/compare/v0.8.0...HEAD
+[Unreleased]: https://github.com/skogai/cli/compare/v0.8.1...HEAD
+[0.8.1]: https://github.com/skogai/cli/compare/v0.8.0...v0.8.1
 [0.8.0]: https://github.com/skogai/cli/compare/v0.7.1...v0.8.0
 [0.7.1]: https://github.com/skogai/cli/compare/v0.6.0...v0.7.1
 [0.6.0]: https://github.com/skogai/cli/compare/v0.5.4...v0.6.0
