@@ -12,7 +12,16 @@ use crate::error::{ExitStatus, SkogaiError};
 
 /// Names reserved by the CLI that external `skogai-*` commands may never shadow.
 pub const RESERVED_COMMANDS: &[&str] = &[
-    "usage", "manpage", "env", "doctor", "commands", "log", "events", "plugin", "help",
+    "usage",
+    "manpage",
+    "env",
+    "doctor",
+    "commands",
+    "log",
+    "events",
+    "plugin",
+    "smallhours",
+    "help",
 ];
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, JsonSchema)]
@@ -185,7 +194,7 @@ fn inject_if_unset(cmd: &mut Command, key: &str, value: &Path) {
     }
 }
 
-fn process_exit_code(status: &std::process::ExitStatus) -> u8 {
+pub(crate) fn process_exit_code(status: &std::process::ExitStatus) -> u8 {
     if let Some(code) = status.code() {
         return u8::try_from(code).unwrap_or(1);
     }

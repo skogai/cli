@@ -56,6 +56,7 @@ External subcommands propagate their own exit codes unchanged.
 | `skogai events publish [FLAGS]` | write | Summarize a session into the run log, with a reference to its detailed rows |
 | `skogai events expand <RUN>` | read | Print the detailed rows a published run refers to |
 | `skogai plugin path <PLUGIN>` | read | Print the directory of a Claude Code plugin that ships with this skogai |
+| `skogai smallhours [ARGS]…` | destructive | Run the SmallHours CLI for game development and testing |
 | `skogai help [COMMAND]…` | read | Print the help of a built-in or external command |
 
 <!-- /commands -->

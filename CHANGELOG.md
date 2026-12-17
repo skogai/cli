@@ -6,6 +6,10 @@ Entries before 0.2.0 were reconstructed from git history.
 
 ## [Unreleased]
 
+### Added
+
+- `skogai smallhours` forwards arguments, output, and exit status to the SmallHours CLI installed on PATH.
+
 ## [0.7.1] - 2026-12-16
 
 ### Fixed

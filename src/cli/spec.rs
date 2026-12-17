@@ -373,6 +373,20 @@ fn annotate_commands(root: &mut SpecCommand) {
     )];
     complete_with(path, "plugin", "plugins");
 
+    let smallhours = command(root, &["smallhours"]);
+    smallhours.effect = Some(SpecCommandEffect::Destructive);
+    smallhours.outputs = vec![text_output("Output from the installed SmallHours CLI")];
+    smallhours.exit_codes = vec![
+        SpecExitCode::new(1, "SmallHours executable missing or a SmallHours error"),
+        SpecExitCode::new(4, "Could not launch SmallHours"),
+    ];
+    smallhours.examples = vec![example(
+        "skogai smallhours --help",
+        "List SmallHours commands and options",
+        "SmallHours exit codes are passed through.",
+    )];
+    complete_type(smallhours, "args", "none");
+
     let help = command(root, &["help"]);
     help.effect = Some(SpecCommandEffect::Read);
     help.examples = vec![example("skogai help doctor", "Read about one command", "")];

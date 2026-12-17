@@ -884,6 +884,43 @@ Print the directory of a Claude Code plugin that ships with this skogai
 claude --plugin-dir "$(skogai plugin path skogai-events)"
 ```
 
+## `skogai smallhours`
+
+- **Usage:** `skogai smallhours [ARGS]…`
+- **Effect:** destructive — may delete or irreversibly overwrite
+- **Source code:** [`src/cli/smallhours.rs`](https://github.com/skogai/cli/blob/master/src/cli/smallhours.rs)
+
+Run the SmallHours CLI for game development and testing
+
+### Arguments
+- **``** — Arguments forwarded to smallhours, which must be installed on PATH
+
+### Output Formats
+
+- **`text`** (default) — Output from the installed SmallHours CLI
+
+  **Framing:** `text`
+
+### Exit Status
+
+| Code | Meaning |
+| ---- | ------- |
+| `0` | Success, or pure check produced a verdict |
+| `1` | SmallHours executable missing or a SmallHours error |
+| `2` | Usage error, bad arguments, or unknown command |
+| `3` | Policy, contract, or strict check rejection |
+| `4` | Could not launch SmallHours |
+
+### Examples
+
+**List SmallHours commands and options**
+
+SmallHours exit codes are passed through.
+
+```sh
+skogai smallhours --help
+```
+
 ## `skogai help`
 
 - **Usage:** `skogai help [COMMAND]…`

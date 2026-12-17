@@ -7,6 +7,7 @@ pub mod help;
 pub mod log;
 pub mod manpage;
 pub mod plugin;
+pub mod smallhours;
 pub mod spec;
 pub mod usage;
 
@@ -90,6 +91,10 @@ pub enum Command {
     /// plugin follows the installed skogai.
     Plugin(plugin::PluginArgs),
 
+    /// Run the SmallHours CLI for game development and testing
+    #[command(disable_help_flag = true, disable_version_flag = true)]
+    Smallhours(smallhours::SmallhoursArgs),
+
     /// Print the help of a built-in or external command
     ///
     /// An external command's page is rendered from its usage spec, so it works even when the
@@ -118,6 +123,7 @@ pub fn dispatch(cli: Cli) -> Result<ExitStatus, SkogaiError> {
         Command::Log(args) => log::run(&args, &ctx, &output),
         Command::Events(args) => events::run(&args, &ctx, &output),
         Command::Plugin(args) => plugin::run(&args),
+        Command::Smallhours(args) => smallhours::run(&args),
         Command::Help(args) => help::run(&args, &ctx, &output),
         Command::Complete(args) => complete::run(&args, &ctx),
         Command::External(args) => ext::exec_external(&args, &ctx),

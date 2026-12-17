@@ -1279,3 +1279,37 @@ fn env_and_doctor_show_agent_and_repo() {
     assert_eq!(unset["status"], "warn");
     assert_eq!(unset["required"], false);
 }
+
+#[cfg(unix)]
+#[test]
+fn smallhours_forwards_arguments_streams_and_exit_code() {
+    use std::os::unix::fs::PermissionsExt;
+
+    let tmp = tempdir().unwrap();
+    let executable = tmp.path().join("smallhours");
+    fs::write(
+        &executable,
+        "#!/bin/sh\nprintf '<%s>\\n' \"$@\"\nprintf 'smallhours stderr\\n' >&2\nexit 17\n",
+    )
+    .unwrap();
+    fs::set_permissions(&executable, fs::Permissions::from_mode(0o755)).unwrap();
+
+    let out = isolated_cmd(tmp.path(), tmp.path())
+        .env("PATH", tmp.path())
+        .args([
+            "smallhours",
+            "--help",
+            "quiz",
+            "push",
+            "my quiz.csv",
+            "--dry-run",
+        ])
+        .output()
+        .unwrap();
+    assert_eq!(out.status.code(), Some(17));
+    assert_eq!(
+        stdout_str(&out),
+        "<--help>\n<quiz>\n<push>\n<my quiz.csv>\n<--dry-run>\n"
+    );
+    assert_eq!(stderr_str(&out), "smallhours stderr\n");
+}
