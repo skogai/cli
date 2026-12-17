@@ -58,8 +58,6 @@ jobs:
         include:
           - { target: x86_64-unknown-linux-gnu, os: ubuntu-latest, build-tool: cross }
           - { target: aarch64-unknown-linux-gnu, os: ubuntu-latest, build-tool: cross }
-          - { target: universal-apple-darwin, os: macos-latest, build-tool: cargo }
-          - { target: x86_64-pc-windows-msvc, os: windows-latest, build-tool: cargo }
     runs-on: ${{ matrix.os }}
     timeout-minutes: 40
     permissions:
@@ -69,9 +67,8 @@ jobs:
         with:
           persist-credentials: false
       - name: Install Rust target
-        if: ${{ matrix.target != 'universal-apple-darwin' }}
         run: rustup target add ${{ matrix.target }}
-      # Uploads skogai-<target>.tar.gz (.zip on Windows) to the release. plugins/ sits
+      # Uploads skogai-<target>.tar.gz to the release. Linux only (DECISIONS.md). plugins/ sits
       # beside the binary, where `skogai plugin path` looks for it.
       - uses: taiki-e/upload-rust-binary-action@f0d45ae91ee7b8ee928de7a9d04d893a08bcbec6 # v1
         with:
@@ -101,7 +98,7 @@ jobs:
         run: |
           mkdir -p dist
           gh release download "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" --dir dist \
-            --pattern 'skogai-*.tar.gz' --pattern 'skogai-*.zip'
+            --pattern 'skogai-*.tar.gz'
           ls -la dist
       # Keep GH_TOKEN out of the environment while executing the freshly built binary.
       - name: Generate usage spec and man page
@@ -120,7 +117,7 @@ jobs:
         run: gh release upload "$GITHUB_REF_NAME" skogai.usage.kdl skogai.1 --repo "$GITHUB_REPOSITORY" --clobber
       - uses: jdx/packslip@e0340e0c1d10c90a434de2b90f3a1ba345923564 # v1.11.4
         with:
-          artifacts: dist/skogai-*.tar.gz dist/skogai-*.zip
+          artifacts: dist/skogai-*.tar.gz
           bin: skogai
           resources: |
             cli-spec/usage=asset:skogai.usage.kdl

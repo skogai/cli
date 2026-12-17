@@ -115,3 +115,7 @@ Owner: "change skogai install overall to simply call skogai update instead and r
 ## 2026-12-17 The changelog comes from commit subjects by default
 
 Writing a `CHANGELOG.md` line by hand for every release was a step people skipped. When `## [Unreleased]` is empty, `scripts/bump.sh` fills it with the subjects of the non-merge commits since the last tag (skipping `Release vX.Y.Z`). Hand-written entries still win. `mise run release` runs bump, commit, push, `release:watch` and `skogai update` as one command.
+
+## 2026-12-17 Linux-only releases
+
+`release.yml` builds `x86_64` and `aarch64` Linux only. The macOS and Windows builds had no known users and waited in GitHub's macOS runner queue, holding up every release. `scripts/install.sh` refuses other systems with a pointer to `cargo`. Adding a target back is one matrix row (plus `.zip` patterns for Windows).

@@ -68,8 +68,7 @@ fi
 case "$(uname -s)/$(uname -m)" in
   Linux/x86_64|Linux/amd64) asset="skogai-x86_64-unknown-linux-gnu.tar.gz" ;;
   Linux/aarch64|Linux/arm64) asset="skogai-aarch64-unknown-linux-gnu.tar.gz" ;;
-  Darwin/*) asset="skogai-universal-apple-darwin.tar.gz" ;;
-  *) die "no release build for $(uname -s)/$(uname -m); build from source with cargo" ;;
+  *) die "releases are Linux only (x86_64, aarch64); on $(uname -s)/$(uname -m) build from source with cargo" ;;
 esac
 
 if [ -z "$version" ]; then

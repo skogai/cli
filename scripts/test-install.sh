@@ -15,7 +15,6 @@ sha() { if command -v sha256sum >/dev/null 2>&1; then sha256sum "$1"; else shasu
 case "$(uname -s)/$(uname -m)" in
   Linux/x86_64|Linux/amd64) asset="skogai-x86_64-unknown-linux-gnu.tar.gz" ;;
   Linux/aarch64|Linux/arm64) asset="skogai-aarch64-unknown-linux-gnu.tar.gz" ;;
-  Darwin/*) asset="skogai-universal-apple-darwin.tar.gz" ;;
   *) echo "test-install: skipped on $(uname -s)/$(uname -m)" >&2; exit 0 ;;
 esac
 
