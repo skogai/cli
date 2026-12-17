@@ -62,8 +62,8 @@ Work items live as issues on `skogai/skogai` (milestones: Agent mail → Hub as 
 ## Links
 
 - [README.md](README.md) — install, commands, extension model
-- [CHANGELOG.md](CHANGELOG.md) — release history; add entries under `Unreleased` with each change
-- [mise.toml](mise.toml) — local dev tasks (`build`, `test`, `lint`, `fmt`, `check`, `usage`, `manpage`, `bump [patch|minor|major|X.Y.Z]` edits the version and changelog for CI to release, `release:watch` follows a push to the published release, `container:test` builds and smoke-tests in a clean container)
+- [CHANGELOG.md](CHANGELOG.md) — release history; filled from commit subjects at release unless `Unreleased` already has entries
+- [mise.toml](mise.toml) — local dev tasks (`build`, `test`, `lint`, `fmt`, `check`, `usage`, `manpage`, `release [level]` bumps, commits, pushes, waits for the release and runs `skogai update`, `bump [patch|minor|major|X.Y.Z]` only edits the version and changelog (from commit subjects when `Unreleased` is empty), `release:watch` follows a push to the published release, `container:test` builds and smoke-tests in a clean container)
 - [hk.pkl](hk.pkl) — git hook and lint definitions
 - [skills/skogai/SKILL.md](skills/skogai/SKILL.md) — published agent skill
 - [.github/workflows/release.yml](.github/workflows/release.yml) — build, usage/manpage export, packslip signing

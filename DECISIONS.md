@@ -111,3 +111,7 @@ Owner: "ci works". `mise run bump` only edits `Cargo.toml`, `Cargo.lock` and `CH
 ## 2026-12-17 `skogai update` installs everything
 
 Owner: "change skogai install overall to simply call skogai update instead and run and install all things needed". `skogai install` became `skogai update`: skogai through mise (still not a self-update, see "Installs and updates stay outside the binary"), then the hub's missing submodules and `mise install`, then every external command's `install` verb. A module joins the update by offering an `install` verb; the CLI keeps no list of them. Submodules that are already checked out are not reset to the hub's gitlink, so a submodule on a branch ahead of the hub keeps its work.
+
+## 2026-12-17 The changelog comes from commit subjects by default
+
+Writing a `CHANGELOG.md` line by hand for every release was a step people skipped. When `## [Unreleased]` is empty, `scripts/bump.sh` fills it with the subjects of the non-merge commits since the last tag (skipping `Release vX.Y.Z`). Hand-written entries still win. `mise run release` runs bump, commit, push, `release:watch` and `skogai update` as one command.

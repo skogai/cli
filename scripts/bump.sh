@@ -28,7 +28,19 @@ grep -q '^## \[Unreleased\]$' CHANGELOG.md || fail "CHANGELOG.md has no '## [Unr
 grep -q "^\[Unreleased\]: .*/compare/v$cur\.\.\.HEAD$" CHANGELOG.md ||
   fail "CHANGELOG.md needs '[Unreleased]: .../compare/v$cur...HEAD'"
 entries=$(sed -n '/^## \[Unreleased\]$/,/^## \[/{/^## \[/d;/^[[:space:]]*$/d;p}' CHANGELOG.md)
-[ -n "$entries" ] || fail "'## [Unreleased]' in CHANGELOG.md is empty; describe the change there first"
+if [ -z "$entries" ]; then
+  # Nothing written by hand: use the subjects of the commits since the last
+  # release, skipping merges and earlier "Release vX.Y.Z" commits.
+  base="v$cur"; git rev-parse -q --verify "refs/tags/$base" >/dev/null || base=$(git describe --tags --abbrev=0 2>/dev/null || true)
+  [ -n "$base" ] || fail "no release tag to collect commits from; write the change under '## [Unreleased]'"
+  lines=$(git log --no-merges --reverse --format='- %s' "$base..HEAD" | grep -v '^- Release v[0-9]' || true)
+  [ -n "$lines" ] || fail "no commits since $base; commit the change first, its subject becomes the CHANGELOG.md line"
+  tmp=$(mktemp)
+  awk -v lines="$lines" '{print} /^## \[Unreleased\]$/ && !done {print ""; print "### Changed"; print ""; print lines; done=1}' CHANGELOG.md >"$tmp"
+  mv "$tmp" CHANGELOG.md
+  echo "bump: CHANGELOG.md lines from the commits since $base:" >&2
+  printf '%s\n' "$lines" >&2
+fi
 
 sed -i "0,/^version = \"$cur\"/s//version = \"$new\"/" Cargo.toml
 cargo update --workspace --quiet
@@ -38,4 +50,4 @@ sed -i "s/^## \[Unreleased\]$/## [Unreleased]\n\n## [$new] - $(date +%F)/" CHANG
 sed -i "s|^\[Unreleased\]: \(.*\)/compare/v$cur\.\.\.HEAD$|[Unreleased]: \1/compare/v$new...HEAD\n[$new]: \1/compare/v$cur...v$new|" CHANGELOG.md
 scripts/check-version.sh
 
-echo "bump: $cur -> $new in Cargo.toml, Cargo.lock and CHANGELOG.md. Commit it with the change and push to master; then 'mise run release:watch' follows ci, the tag and the release." >&2
+echo "bump: $cur -> $new in Cargo.toml, Cargo.lock and CHANGELOG.md. Commit and push to master; then 'mise run release:watch' follows ci, the tag and the release ('mise run release' does all of it)." >&2

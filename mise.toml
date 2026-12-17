@@ -91,6 +91,11 @@ description = "Bump the version and CHANGELOG.md in the working tree; CI tags an
 usage = 'arg "<level>" help="patch, minor, major, or an explicit X.Y.Z" default="patch"'
 run = 'scripts/bump.sh ${usage_level:-patch}'
 
+[tasks.release]
+description = "Bump, commit, push, follow ci/tag/release.yml, then skogai update; CHANGELOG.md comes from the commit subjects when Unreleased is empty"
+usage = 'arg "<level>" help="patch, minor, major, or an explicit X.Y.Z" default="patch"'
+run = 'scripts/release.sh ${usage_level:-patch}'
+
 [tasks."release:watch"]
 description = "Follow a pushed commit through ci, the CI-made tag and release.yml, then smoke-test the release"
 usage = 'arg "[commit]" help="commit on origin/master (default: HEAD)"'
