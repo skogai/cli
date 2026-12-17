@@ -6,6 +6,12 @@ Entries before 0.2.0 were reconstructed from git history.
 
 ## [Unreleased]
 
+## [0.13.0] - 2026-12-17
+
+### Changed
+
+- Release Linux only: drop the macOS and Windows builds, which held every release in GitHub's macOS runner queue
+
 ## [0.12.0] - 2026-12-17
 
 ### Changed
@@ -236,7 +242,8 @@ The `skogai` binary, usage spec, man page and skill are unchanged from 0.1.3. Th
 
 - First release: the `skogai` CLI scaffold with its usage spec, and the signed packslip release workflow.
 
-[Unreleased]: https://github.com/skogai/cli/compare/v0.12.0...HEAD
+[Unreleased]: https://github.com/skogai/cli/compare/v0.13.0...HEAD
+[0.13.0]: https://github.com/skogai/cli/compare/v0.12.0...v0.13.0
 [0.12.0]: https://github.com/skogai/cli/compare/v0.11.0...v0.12.0
 [0.11.0]: https://github.com/skogai/cli/compare/v0.10.0...v0.11.0
 [0.10.0]: https://github.com/skogai/cli/compare/v0.9.1...v0.10.0
