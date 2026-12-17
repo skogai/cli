@@ -1005,7 +1005,7 @@ fn doctor_mise_checks_use_hub_config() {
 case "$1 $2" in
   "--version "*) echo "$FAKE_MISE_VERSION linux-x64 (2026-10-20)" ;;
   "config ls") if [ -n "$FAKE_MISE_LOADED" ]; then echo '[{{"path":"{cfg}","tools":["fnox"]}}]'; else echo '[]'; fi ;;
-  "ls --current") echo '{{"fnox":[{{"version":"1.2.0","installed":'"$FAKE_MISE_INSTALLED"'}}]}}' ;;
+  "ls --current") echo '{{"fnox":[{{"version":"1.2.0","installed":'"$FAKE_MISE_INSTALLED"'}}],"packslip:github.com/skogai/cli":[{{"version":"0.1.0","installed":true,"install_path":"/nonexistent/skogai"}}]}}' ;;
   "exec --") [ "$3 $4" = "fnox check" ] || exit 1; echo "TOKEN=leaked-secret-value"; echo "leaked-secret-value" >&2; exit "$FAKE_MISE_SECRETS_EXIT" ;;
   "completion zsh") [ "$3 $4" = "--tool skogai" ] && echo '#compdef skogai' ;;
   *) echo "unexpected: $*" >&2; exit 1 ;;
@@ -1066,6 +1066,7 @@ esac
         "mise_config_loaded",
         "mise_version",
         "mise_tools",
+        "skogai_version",
         "fnox_age_key",
         "fnox_secrets",
         "mise_activated",

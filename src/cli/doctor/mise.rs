@@ -15,6 +15,8 @@ use super::{CheckItem, CheckStatus};
 pub const HUB_CONFIG_REL: &str = crate::context::HUB_MARKER;
 const ENV_KEY: &str = "MISE_DEFAULT_CONFIG_FILENAME";
 const CATEGORY: &str = "mise";
+/// The hub's `[tools]` entry for skogai itself.
+pub const SKOGAI_TOOL: &str = "packslip:github.com/skogai/cli";
 
 /// Environment the mise, fnox and shell checks read, captured once so tests can supply their own.
 #[derive(Debug, Default, Clone)]
@@ -35,6 +37,8 @@ pub struct MiseEnv {
     pub claude_config_dir: Option<PathBuf>,
     /// Login shell from `$SHELL`.
     pub login_shell: Option<OsString>,
+    /// Path of the running `skogai` binary.
+    pub current_exe: Option<PathBuf>,
 }
 
 impl MiseEnv {
@@ -62,6 +66,7 @@ impl MiseEnv {
                 .map(PathBuf::from)
                 .or_else(|| get("HOME").map(|h| PathBuf::from(h).join(".claude"))),
             login_shell: get("SHELL"),
+            current_exe: std::env::current_exe().ok(),
         }
     }
 }
@@ -154,24 +159,42 @@ pub fn checks(hub_dir: Option<&Path>, mise_bin: Option<&Path>, env: &MiseEnv) ->
         ),
     });
 
-    out.push(if !hub_loaded {
-        item(
-            "mise_tools",
-            false,
-            CheckStatus::Warn,
-            "skipped: mise does not load the hub config",
-        )
-    } else {
-        match run_mise(mise, &["ls", "--current", "--json"], hub) {
-            Ok(stdout) => evaluate_tools(&stdout, &config.tools),
-            Err(err) => item(
+    if !hub_loaded {
+        for name in ["mise_tools", "skogai_version"] {
+            out.push(item(
+                name,
+                false,
+                CheckStatus::Warn,
+                "skipped: mise does not load the hub config",
+            ));
+        }
+        return out;
+    }
+    match run_mise(mise, &["ls", "--current", "--json"], hub) {
+        Ok(stdout) => {
+            out.push(evaluate_tools(&stdout, &config.tools));
+            out.push(evaluate_skogai_version(
+                &stdout,
+                env!("CARGO_PKG_VERSION"),
+                env.current_exe.as_deref(),
+                cfg!(debug_assertions),
+            ));
+        }
+        Err(err) => {
+            out.push(item(
                 "mise_tools",
                 true,
                 CheckStatus::Fail,
                 format!("`mise ls --current` failed: {err}"),
-            ),
+            ));
+            out.push(item(
+                "skogai_version",
+                false,
+                CheckStatus::Warn,
+                "skipped: `mise ls --current` failed",
+            ));
         }
-    });
+    }
     out
 }
 
@@ -395,6 +418,8 @@ struct LsEntry {
     version: String,
     #[serde(default)]
     installed: bool,
+    #[serde(default)]
+    install_path: Option<PathBuf>,
 }
 
 fn evaluate_tools(stdout: &str, hub_tools: &[String]) -> CheckItem {
@@ -450,6 +475,55 @@ fn evaluate_tools(stdout: &str, hub_tools: &[String]) -> CheckItem {
     }
 }
 
+/// Whether the `skogai` that is running is the one the hub's mise installed. A debug build
+/// (a checkout's `target/debug` comes first on `PATH` there) is expected to differ; any
+/// other copy that differs shadows the hub's and goes stale, as an old `install.sh` copy does.
+fn evaluate_skogai_version(
+    stdout: &str,
+    running: &str,
+    exe: Option<&Path>,
+    debug_build: bool,
+) -> CheckItem {
+    const NAME: &str = "skogai_version";
+    let listed: BTreeMap<String, Vec<LsEntry>> = serde_json::from_str(stdout).unwrap_or_default();
+    let Some(hub) = listed.get(SKOGAI_TOOL).and_then(|e| e.first()) else {
+        return item(
+            NAME,
+            false,
+            CheckStatus::Warn,
+            format!("skipped: the hub's mise has no {SKOGAI_TOOL}"),
+        );
+    };
+    let exe_text = exe.map_or_else(|| "?".to_string(), |p| p.display().to_string());
+    let from_mise = matches!(
+        (exe, hub.install_path.as_deref()),
+        (Some(exe), Some(dir)) if exe.starts_with(dir)
+    );
+    if from_mise || (running == hub.version && !debug_build) {
+        item(NAME, false, CheckStatus::Ok, format!("{running} from mise"))
+    } else if debug_build {
+        item(
+            NAME,
+            false,
+            CheckStatus::Ok,
+            format!(
+                "debug build {running} at {exe_text}; the hub's mise has {}",
+                hub.version
+            ),
+        )
+    } else {
+        item(
+            NAME,
+            false,
+            CheckStatus::Warn,
+            format!(
+                "running {running} from {exe_text}, but the hub's mise has {}; remove that copy or put mise first on PATH",
+                hub.version
+            ),
+        )
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -459,6 +533,45 @@ mod tests {
             hard: hard.map(str::to_string),
             soft: soft.map(str::to_string),
         }
+    }
+
+    #[test]
+    fn skogai_version_compares_running_binary_with_mise() {
+        let ls = r#"{"packslip:github.com/skogai/cli":[{"version":"0.8.1","installed":true,"install_path":"/m/installs/skogai/0.8.1"}]}"#;
+        let mise_exe = Path::new("/m/installs/skogai/0.8.1/.mise-bins/skogai");
+        let other = Path::new("/home/u/.local/bin/skogai");
+
+        let ok = evaluate_skogai_version(ls, "0.8.1", Some(mise_exe), false);
+        assert_eq!(
+            (ok.status, ok.detail.as_str()),
+            (CheckStatus::Ok, "0.8.1 from mise")
+        );
+
+        let stale = evaluate_skogai_version(ls, "0.6.0", Some(other), false);
+        assert_eq!(stale.status, CheckStatus::Warn);
+        assert!(
+            stale.detail.contains("/home/u/.local/bin/skogai"),
+            "{}",
+            stale.detail
+        );
+        assert!(!stale.required);
+
+        let dev = evaluate_skogai_version(
+            ls,
+            "0.9.0",
+            Some(Path::new("/src/cli/target/debug/skogai")),
+            true,
+        );
+        assert_eq!(dev.status, CheckStatus::Ok);
+        assert!(
+            dev.detail.starts_with("debug build 0.9.0"),
+            "{}",
+            dev.detail
+        );
+
+        let absent = evaluate_skogai_version("{}", "0.8.1", Some(other), false);
+        assert_eq!(absent.status, CheckStatus::Warn);
+        assert!(absent.detail.starts_with("skipped:"));
     }
 
     #[test]

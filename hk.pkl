@@ -22,6 +22,17 @@ hooks {
     stash = "git"
     steps = linters
   }
+  // `mise run check` is what ci.yml runs, so a push that would break master stops here.
+  // git runs hooks with GIT_DIR set; the tests that `git init` temp repos would
+  // otherwise write into this repo's config (core.bare = true, user = test).
+  ["pre-push"] {
+    steps {
+      ["check"] {
+        check = "env -u GIT_DIR -u GIT_WORK_TREE -u GIT_INDEX_FILE -u GIT_COMMON_DIR -u GIT_PREFIX -u GIT_OBJECT_DIRECTORY mise run check"
+        exclusive = true
+      }
+    }
+  }
   ["fix"] {
     fix = true
     steps = linters

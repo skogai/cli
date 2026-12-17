@@ -237,7 +237,7 @@ skogai env --json
 
 Check SkogAI paths, tools, the hub's mise, submodules, secrets, shell, plugins, agent and extensions
 
-Looks at the SkogAI directories and the run log; the tools git, mise, usage and fnox; the hub's mise setup (config loaded, min_version, tools installed); submodules; the fnox age key and `fnox check` (values are never printed); mise activation and skogai completion in this shell; whether Claude Code knows the skogai plugin marketplace; the active agent (`SKOGAI_AGENT`); and the discovered extensions and their usage specs.
+Looks at the SkogAI directories and the run log; the tools git, mise, usage and fnox; the hub's mise setup (config loaded, min_version, tools installed, and whether this skogai is the one mise installed); submodules; the fnox age key and `fnox check` (values are never printed); mise activation and skogai completion in this shell; whether Claude Code knows the skogai plugin marketplace; the active agent (`SKOGAI_AGENT`); and the discovered extensions and their usage specs.
 
 The verdict is data, so a failed check still exits 0 unless --strict is given.
 

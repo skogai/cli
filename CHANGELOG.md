@@ -6,6 +6,18 @@ Entries before 0.2.0 were reconstructed from git history.
 
 ## [Unreleased]
 
+## [0.9.0] - 2026-12-17
+
+### Added
+
+- `skogai doctor` checks `skogai_version`: it warns when the `skogai` that runs is not the one the hub's mise installed and differs from it, such as an old `install.sh` copy first on PATH. A debug build in a checkout is fine.
+- `mise run release:watch [commit]` follows a push to master through `ci`, the tag CI makes, `release.yml` and a smoke test of the release, and stops at the first step that fails.
+- A pre-push hook (`hk install`) runs `mise run check`, the same checks as CI.
+
+### Changed
+
+- `mise run bump [level]` only edits `Cargo.toml`, `Cargo.lock` and `CHANGELOG.md`, for the commit that carries the change. It no longer commits, tags or pushes; CI tags every release. It refuses an empty `Unreleased` section.
+
 ## [0.8.1] - 2026-12-17
 
 ### Fixed
@@ -200,7 +212,8 @@ The `skogai` binary, usage spec, man page and skill are unchanged from 0.1.3. Th
 
 - First release: the `skogai` CLI scaffold with its usage spec, and the signed packslip release workflow.
 
-[Unreleased]: https://github.com/skogai/cli/compare/v0.8.1...HEAD
+[Unreleased]: https://github.com/skogai/cli/compare/v0.9.0...HEAD
+[0.9.0]: https://github.com/skogai/cli/compare/v0.8.1...v0.9.0
 [0.8.1]: https://github.com/skogai/cli/compare/v0.8.0...v0.8.1
 [0.8.0]: https://github.com/skogai/cli/compare/v0.7.1...v0.8.0
 [0.7.1]: https://github.com/skogai/cli/compare/v0.6.0...v0.7.1

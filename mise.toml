@@ -87,55 +87,14 @@ raw = true
 run = '${CONTAINER_ENGINE:-$(command -v podman || command -v docker)} run --rm -it --entrypoint bash skogai-cli:dev'
 
 [tasks.bump]
-description = "Cut a release: bump the version, run checks, commit, tag and push (the tag triggers release.yml)"
-usage = '''
-arg "<level>" help="patch, minor, major, or an explicit X.Y.Z" default="patch"
-flag "--no-push" help="Commit and tag locally only; do not push"
-flag "--no-check" help="Skip `mise run check` before committing"
-'''
-run = '''
-#!/usr/bin/env bash
-set -euo pipefail
-level="${usage_level:-patch}"
-push=true; [ "${usage_no_push:-false}" = "true" ] && push=false
-if [ -n "$(git status --porcelain)" ]; then echo "bump: working tree not clean" >&2; exit 1; fi
-branch=$(git symbolic-ref --short HEAD)
-[ "$branch" = "master" ] || { echo "bump: releases are cut from master, on '$branch'" >&2; exit 1; }
-if $push; then
-  git fetch --quiet --tags origin master
-  [ -z "$(git rev-list HEAD..origin/master)" ] || { echo "bump: master is behind origin/master; pull first" >&2; exit 1; }
-fi
-cur=$(cargo metadata --no-deps --format-version 1 | jq -r '.packages[] | select(.name=="skogai") | .version')
-IFS=. read -r ma mi pa <<<"$cur"
-case "$level" in
-  patch) new="$ma.$mi.$((pa+1))" ;;
-  minor) new="$ma.$((mi+1)).0" ;;
-  major) new="$((ma+1)).0.0" ;;
-  [0-9]*.[0-9]*.[0-9]*) new="$level" ;;
-  *) echo "bump: level must be patch|minor|major|X.Y.Z, got '$level'" >&2; exit 2 ;;
-esac
-if git rev-parse -q --verify "refs/tags/v$new" >/dev/null; then echo "bump: tag v$new already exists" >&2; exit 1; fi
-grep -q '^## \[Unreleased\]$' CHANGELOG.md || { echo "bump: CHANGELOG.md has no '## [Unreleased]' section" >&2; exit 1; }
-grep -q "^\[Unreleased\]: .*/compare/v$cur\.\.\.HEAD$" CHANGELOG.md || { echo "bump: CHANGELOG.md needs '[Unreleased]: .../compare/v$cur...HEAD'" >&2; exit 1; }
-echo "bump: $cur -> $new" >&2
-sed -i "0,/^version = \"$cur\"/s//version = \"$new\"/" Cargo.toml
-cargo update --workspace --quiet
-got=$(cargo metadata --no-deps --format-version 1 | jq -r '.packages[] | select(.name=="skogai") | .version')
-[ "$got" = "$new" ] || { echo "bump: Cargo.toml says $got, expected $new" >&2; exit 1; }
-sed -i "s/^## \[Unreleased\]$/## [Unreleased]\n\n## [$new] - $(date +%F)/" CHANGELOG.md
-sed -i "s|^\[Unreleased\]: \(.*\)/compare/v$cur\.\.\.HEAD$|[Unreleased]: \1/compare/v$new...HEAD\n[$new]: \1/compare/v$cur...v$new|" CHANGELOG.md
-[ "${usage_no_check:-false}" = "true" ] || mise run check
-git add Cargo.toml Cargo.lock CHANGELOG.md
-git commit -m "Release v$new"
-git tag -a "v$new" -m "Release v$new"
-if $push; then
-  git push --atomic origin HEAD:master "v$new"
-  url=$(git remote get-url origin | sed -E 's#^git@github.com:#https://github.com/#; s#\.git$##')
-  echo "bump: pushed v$new; release.yml is building it: $url/actions/workflows/release.yml" >&2
-else
-  echo "bump: tagged v$new locally; publish with: git push --atomic origin HEAD:master v$new" >&2
-fi
-'''
+description = "Bump the version and CHANGELOG.md in the working tree; CI tags and releases it once it is on master"
+usage = 'arg "<level>" help="patch, minor, major, or an explicit X.Y.Z" default="patch"'
+run = 'scripts/bump.sh ${usage_level:-patch}'
+
+[tasks."release:watch"]
+description = "Follow a pushed commit through ci, the CI-made tag and release.yml, then smoke-test the release"
+usage = 'arg "[commit]" help="commit on origin/master (default: HEAD)"'
+run = 'scripts/release-watch.sh ${usage_commit:-}'
 
 [tools]
 mbx = "latest"

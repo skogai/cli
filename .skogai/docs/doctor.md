@@ -22,7 +22,7 @@ Each check maps to one step of the hub's fresh-machine setup (`$hub/.skogai/docs
 | --- | --- | --- |
 | `path` | `hub_dir`, `local_dir`, `config_dir`, `state_dir`, `system_dir`, `log_file` | always. A missing dir is `ok` ("not created yet"); a file where a dir should be is a fail |
 | `tool` | `git` (required), `mise`, `usage`, `fnox` | always; looked up on `PATH` |
-| `mise` | `mise_hub_config`, `mise_config_env`, `mise_config_loaded`, `mise_version`, `mise_tools` | a hub dir exists. With no `$hub/.skogai/config/mise.toml`, only one `mise_hub_config` warning |
+| `mise` | `mise_hub_config`, `mise_config_env`, `mise_config_loaded`, `mise_version`, `mise_tools`, `skogai_version` (`warn` when a non-debug `skogai` that is not mise's comes first on PATH and differs from it) | a hub dir exists. With no `$hub/.skogai/config/mise.toml`, only one `mise_hub_config` warning |
 | `git` | `submodules` | the hub has `.gitmodules` |
 | `fnox` | `fnox_age_key` (`~/.config/fnox/age.txt`, mode 600), `fnox_secrets` (`mise exec -- fnox check` in the hub) | the hub has `fnox.toml`. `fnox_secrets` is skipped unless mise loads the hub config and the key passed |
 | `shell` | `mise_activated`, `skogai_completions` (`mise completion <shell> --tool skogai`) | the hub has the mise config |
@@ -34,6 +34,7 @@ Facts that are not obvious from the code:
 
 - `mise_config_env` also accepts `MISE_DEFAULT_CONFIG_FILENAME` set in a systemd `environment.d/*.conf` file (Linux), because that is how the hub sets it before mise starts.
 - `mise_activated` accepts `MISE_SHELL` (from `mise activate`) or `__MISE_SESSION`/`__MISE_DIFF` (from `mise hook-env`, which the hub's Claude Code `SessionStart` hook runs). Under Claude Code (`CLAUDECODE` set) the fix text points at that hook.
+- `skogai_version` reads the same `mise ls --current --json` as `mise_tools` and runs nothing else; it never looks up the latest release, so doctor stays offline. A debug build is always `ok`, because a checkout puts `target/debug` first on PATH on purpose.
 - `hub_dir` is required only when it came from `$SKOGAI`, because a wrong explicit setting is an error and a missing default is not.
 - mise and fnox commands can't run in the cloud container (mise.run is blocked), so changes to them are tested with fake `mise` scripts in `tests/cli.rs`.
 
