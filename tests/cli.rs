@@ -1314,3 +1314,29 @@ fn smallhours_forwards_arguments_streams_and_exit_code() {
     );
     assert_eq!(stderr_str(&out), "smallhours stderr\n");
 }
+
+#[cfg(unix)]
+#[test]
+fn install_runs_mise_use_global_past_caches() {
+    use std::os::unix::fs::PermissionsExt;
+
+    let tmp = tempdir().unwrap();
+    let executable = tmp.path().join("mise");
+    fs::write(
+        &executable,
+        "#!/bin/sh\nprintf '<%s>\\n' \"$MISE_FETCH_REMOTE_VERSIONS_CACHE\" \"$@\"\nexit 5\n",
+    )
+    .unwrap();
+    fs::set_permissions(&executable, fs::Permissions::from_mode(0o755)).unwrap();
+
+    let out = isolated_cmd(tmp.path(), tmp.path())
+        .env("PATH", tmp.path())
+        .args(["install"])
+        .output()
+        .unwrap();
+    assert_eq!(out.status.code(), Some(5));
+    assert_eq!(
+        stdout_str(&out),
+        "<0>\n<use>\n<--global>\n<--minimum-release-age>\n<0s>\n<packslip:github.com/skogai/cli@latest>\n"
+    );
+}

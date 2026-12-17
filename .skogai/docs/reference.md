@@ -884,6 +884,47 @@ Print the directory of a Claude Code plugin that ships with this skogai
 claude --plugin-dir "$(skogai plugin path skogai-events)"
 ```
 
+## `skogai install`
+
+- **Usage:** `skogai install [VERSION]`
+- **Effect:** modifies state
+- **Source code:** [`src/cli/install.rs`](https://github.com/skogai/cli/blob/master/src/cli/install.rs)
+
+Install or update skogai through mise, globally, without waiting on mise's caches
+
+Runs `mise use --global --minimum-release-age 0s packslip:github.com/skogai/cli@VERSION` with `MISE_FETCH_REMOTE_VERSIONS_CACHE=0`, so a release from minutes ago is picked up from any directory. Without mise, run `scripts/install.sh` again instead.
+
+### Arguments
+- **``** — The version to install and pin in mise's global config
+
+  **Default:** `latest`
+
+### Output Formats
+
+- **`text`** (default) — Output from mise
+
+  **Framing:** `text`
+
+### Exit Status
+
+| Code | Meaning |
+| ---- | ------- |
+| `0` | Success, or pure check produced a verdict |
+| `1` | mise missing, or a mise error |
+| `2` | Usage error, bad arguments, or unknown command |
+| `3` | Policy, contract, or strict check rejection |
+| `4` | Could not launch mise |
+
+### Examples
+
+**Update to the release published minutes ago**
+
+mise's exit code is passed through.
+
+```sh
+skogai install && skogai --version
+```
+
 ## `skogai smallhours`
 
 - **Usage:** `skogai smallhours [ARGS]…`

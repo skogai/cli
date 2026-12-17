@@ -4,6 +4,7 @@ pub mod doctor;
 pub mod env;
 pub mod events;
 pub mod help;
+pub mod install;
 pub mod log;
 pub mod manpage;
 pub mod plugin;
@@ -92,6 +93,13 @@ pub enum Command {
     /// plugin follows the installed skogai.
     Plugin(plugin::PluginArgs),
 
+    /// Install or update skogai through mise, globally, without waiting on mise's caches
+    ///
+    /// Runs `mise use --global --minimum-release-age 0s packslip:github.com/skogai/cli@VERSION`
+    /// with `MISE_FETCH_REMOTE_VERSIONS_CACHE=0`, so a release from minutes ago is picked up from
+    /// any directory. Without mise, run `scripts/install.sh` again instead.
+    Install(install::InstallArgs),
+
     /// Run the SmallHours CLI for game development and testing
     #[command(disable_help_flag = true, disable_version_flag = true)]
     Smallhours(smallhours::SmallhoursArgs),
@@ -124,6 +132,7 @@ pub fn dispatch(cli: Cli) -> Result<ExitStatus, SkogaiError> {
         Command::Log(args) => log::run(&args, &ctx, &output),
         Command::Events(args) => events::run(&args, &ctx, &output),
         Command::Plugin(args) => plugin::run(&args),
+        Command::Install(args) => install::run(&args),
         Command::Smallhours(args) => smallhours::run(&args),
         Command::Help(args) => help::run(&args, &ctx, &output),
         Command::Complete(args) => complete::run(&args, &ctx),

@@ -6,6 +6,12 @@ Entries before 0.2.0 were reconstructed from git history.
 
 ## [Unreleased]
 
+## [0.10.0] - 2026-12-17
+
+### Added
+
+- `skogai install [VERSION]` installs or updates skogai from any directory: it runs `mise use --global --minimum-release-age 0s packslip:github.com/skogai/cli@latest` with `MISE_FETCH_REMOTE_VERSIONS_CACHE=0`, so neither mise's cached version list nor its 24h release-age hold keeps a fresh release away.
+
 ## [0.9.1] - 2026-12-17
 
 ### Fixed
@@ -218,7 +224,8 @@ The `skogai` binary, usage spec, man page and skill are unchanged from 0.1.3. Th
 
 - First release: the `skogai` CLI scaffold with its usage spec, and the signed packslip release workflow.
 
-[Unreleased]: https://github.com/skogai/cli/compare/v0.9.1...HEAD
+[Unreleased]: https://github.com/skogai/cli/compare/v0.10.0...HEAD
+[0.10.0]: https://github.com/skogai/cli/compare/v0.9.1...v0.10.0
 [0.9.1]: https://github.com/skogai/cli/compare/v0.9.0...v0.9.1
 [0.9.0]: https://github.com/skogai/cli/compare/v0.8.1...v0.9.0
 [0.8.1]: https://github.com/skogai/cli/compare/v0.8.0...v0.8.1

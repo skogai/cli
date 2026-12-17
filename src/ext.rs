@@ -20,6 +20,7 @@ pub const RESERVED_COMMANDS: &[&str] = &[
     "log",
     "events",
     "plugin",
+    "install",
     "smallhours",
     "help",
 ];

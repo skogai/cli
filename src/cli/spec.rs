@@ -373,6 +373,20 @@ fn annotate_commands(root: &mut SpecCommand) {
     )];
     complete_with(path, "plugin", "plugins");
 
+    let install = command(root, &["install"]);
+    install.effect = Some(SpecCommandEffect::Write);
+    install.outputs = vec![text_output("Output from mise")];
+    install.exit_codes = vec![
+        SpecExitCode::new(1, "mise missing, or a mise error"),
+        SpecExitCode::new(4, "Could not launch mise"),
+    ];
+    install.examples = vec![example(
+        "skogai install && skogai --version",
+        "Update to the release published minutes ago",
+        "mise's exit code is passed through.",
+    )];
+    complete_type(install, "release", "none");
+
     let smallhours = command(root, &["smallhours"]);
     smallhours.effect = Some(SpecCommandEffect::Destructive);
     smallhours.outputs = vec![text_output("Output from the installed SmallHours CLI")];
