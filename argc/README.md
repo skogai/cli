@@ -1,6 +1,6 @@
 # skogai, the argc edition
 
-The same CLI as `src/`, written as [argc](https://github.com/sigoden/argc) scripts, to see how far argc's comment tags carry completion, validation and modules. It is a prototype next to the Rust binary, not a replacement: nothing here is in a release. What came out of putting the two side by side is in [usage-vs-argc.md](../.skogai/docs/usage-vs-argc.md).
+The same CLI as `src/`, written as [argc](https://github.com/sigoden/argc) scripts, to see how far argc's comment tags carry completion, validation and modules. It is a prototype next to the Rust binary, not a replacement: nothing here is in a release. **Frozen since 2026-12-24:** `skogai module new`, `check` and `kdl` are in the Rust binary now, and it has built-ins this one lacks (DECISIONS.md, "Two module styles"). What came out of putting the two side by side is in [usage-vs-argc.md](../.skogai/docs/usage-vs-argc.md).
 
 ## Try it
 
@@ -78,6 +78,7 @@ eval "$(argc --argc-eval "$0" "$@")"
 `tests/parity.bats` compares the two on the same inputs. Known differences:
 
 - `doctor` has the path, tool and command checks, and an argc check. The mise, git, fnox, shell and broken-spec checks are not ported.
+- `env` has no `SKOGAI_AGENT` and `repo` lines, so its parity tests fail against 0.6 and later. `events`, `plugin`, `update` and `smallhours` are missing.
 - `skogai` without a command prints help and exits 0; the Rust CLI exits 2.
 - `commands --json` has no `spec` field: every active command is described by argc tags here. `usage` has no `--all`, because its spec never mounts anything, and no output schemas, which argc has no tag for.
 - `skogai.env` is loaded by this launcher only. A module run by the Rust `skogai` sees the environment and its own defaults.

@@ -12,7 +12,10 @@ local linters = new Mapping<String, Step> {
   ["taplo"] = Builtins.taplo
   ["version"] {
     glob = List("Cargo.toml", "CHANGELOG.md")
-    check = "scripts/check-version.sh"
+    check = new CommandSpec {
+      command = "scripts/check-version.sh"
+      effect = "read"
+    }
   }
 }
 

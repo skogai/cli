@@ -9,12 +9,16 @@ use std::path::PathBuf;
 
 use clap::{Args, ValueEnum};
 
-use crate::cli::{commands, log, plugin};
+use crate::cli::{commands, log, module, plugin};
 use crate::context::SkogaiContext;
 use crate::error::{ExitStatus, SkogaiError};
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, ValueEnum)]
 pub enum CompleteKind {
+    /// What the argc module --module offers for the last word
+    Argc,
+    /// Active modules that are argc scripts
+    ArgcModules,
     /// Built-in and active external commands
     Commands,
     /// Module names in the run log
@@ -33,7 +37,7 @@ pub struct CompleteArgs {
     #[arg(value_enum)]
     pub kind: CompleteKind,
 
-    /// Only count runs of this module
+    /// Only count runs of this module; for `argc`, the module to ask
     #[arg(long, value_name = "MODULE")]
     pub module: Option<String>,
 
@@ -69,6 +73,15 @@ fn candidates(args: &CompleteArgs, ctx: &SkogaiContext) -> Vec<(String, String)>
             .into_iter()
             .map(|name| (name, String::new()))
             .collect();
+    }
+
+    if args.kind == CompleteKind::ArgcModules {
+        return module::names(ctx);
+    }
+
+    if args.kind == CompleteKind::Argc {
+        let name = args.module.as_deref().unwrap_or_default();
+        return module::complete(ctx, name, &args.words);
     }
 
     let flag = log_flag(&args.words);

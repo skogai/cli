@@ -6,8 +6,9 @@ ARGC_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 REPO_ROOT="$(dirname "$ARGC_ROOT")"
 
 setup() {
-    local var
+    local var rust="${SKOGAI_RUST:-}"
     for var in $(compgen -e | grep -E '^(SKOGAI|ARGC_|XDG_)'); do unset "$var"; done
+    [[ -z $rust ]] || export SKOGAI_RUST="$rust"
     unset NO_COLOR
     export HOME="$BATS_TEST_TMPDIR/home" XDG_CACHE_HOME="$BATS_FILE_TMPDIR/cache"
     export SKOGAI_SYSTEM_DIR="$BATS_TEST_TMPDIR/system"

@@ -68,7 +68,7 @@ pub fn sidecar_path(exe: &Path) -> PathBuf {
 
 /// The sidecar of `exe`: next to it, else next to the file it links to, so linking an
 /// extension into a `PATH` directory takes its spec along.
-fn find_sidecar(exe: &Path) -> Option<PathBuf> {
+pub(crate) fn find_sidecar(exe: &Path) -> Option<PathBuf> {
     let linked = || sidecar_path(&std::fs::canonicalize(exe).unwrap_or_default());
     [sidecar_path(exe), linked()]
         .into_iter()

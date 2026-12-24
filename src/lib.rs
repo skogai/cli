@@ -1,3 +1,4 @@
+pub mod argc;
 pub mod cli;
 pub mod context;
 pub mod error;

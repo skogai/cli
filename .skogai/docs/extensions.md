@@ -38,6 +38,17 @@ All extensions are asked at once, so the slowest one sets the wait. The resolved
 
 **Completers.** Top-level `complete` nodes of the mounting spec don't reach a mounted command. Put `complete` inside the `arg`. `skogai __complete runs --module <m>`, `outcomes`, `modules` and `commands` are there to be used from an extension's spec.
 
+## Modules ([`src/cli/module.rs`](../../src/cli/module.rs), [`src/argc.rs`](../../src/argc.rs))
+
+A module is an extension made by `skogai module new`, in one of two styles:
+
+| Style | For | Describes itself through |
+| --- | --- | --- |
+| Folder `<name>/` with `skogai-<name>` linked to the hub's `module` runner | plain verbs: `health`, `test`, `install` | the runner's `--usage` |
+| One argc script (`--argc`) | options, validation, completion | a generated sidecar |
+
+After changing an argc module's tags, run `skogai module kdl --write <name>`; `skogai module check` reports a sidecar that no longer matches. `check` and `kdl` only parse the script (`argc --argc-export`). TAB on an argument with a choice function goes usage → sidecar → `skogai __complete argc --module <name>` → argc, and does run that function.
+
 ## Templates are fixtures
 
 `examples/commands/` holds one template per source (`greet` sidecar, `hello` `#USAGE`, `ping` `--usage`), and `tests/cli.rs` runs them. If you change a template, run the tests. `.skogai/commands/skogai-demo` is the live example for this repo, not a fixture.

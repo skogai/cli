@@ -26,6 +26,7 @@ One binary that humans and agents use the same way. mise installs it from signed
 | Extensions | `skogai <name> …` runs the extension with stdio inherited, injects unset `SKOGAI*` dirs, passes its exit code through | Done. Global flags are not passed on (see gaps) | `src/ext.rs` |
 | Extensions | `skogai commands [--json]`: built-ins plus externals, with description, effect and shadowing | Done | `src/cli/commands.rs` |
 | Extensions | `skogai commands --usage`: each extension's spec from a sidecar `.usage.kdl`, a `#USAGE` header, `--usage` (2s timeout), or a bare pass-through | Done; `examples/commands/` has one template per source | `src/extspec.rs` |
+| Extensions | `skogai module new\|check\|kdl`: make a folder or argc module, check argc modules, generate their usage sidecar | Done; `check` and `kdl` need `argc` on `PATH` | `src/cli/module.rs`, `src/argc.rs` |
 | Extensions | Live demo extension `skogai demo` inside this repo | Done | `.skogai/commands/` |
 | Doctor | `skogai doctor [--strict] [--json]`: one verdict over path, tool, mise, git, fnox, shell and commands checks; `--strict` exits 3 on a fail | Done, covers every step of the hub's fresh-machine setup (Hub bootstrap milestone, closed) | `src/cli/doctor.rs`, `src/cli/doctor/` |
 | Log | `skogai log runs` / `log show <id>`: read-only reader for the append-only `run.jsonl` written by `skogai-runner` and by `skogai events publish` | Done | `src/cli/log.rs` |

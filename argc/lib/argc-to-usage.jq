@@ -1,7 +1,7 @@
 # `argc --argc-export` -> usage KDL.
 # Arguments: --arg name <module> for one `cmd <name>`, or "" for a whole spec.
 #
-# Computed choices become `complete run="skogai module complete …"`, so argc still answers them.
+# Computed choices become `complete run="skogai __complete argc …"`, so argc still answers them.
 # Not translated: prefix options (-D-*), hooks, require-tools and dotenv, which usage has no
 # node for. argc validates computed choices as well as completing them; here they only complete.
 
@@ -15,8 +15,8 @@ def indent: map("    " + .);
 def block($head): if length == 0 then [$head] else [$head + " {"] + indent + ["}"] end;
 
 def completer:
-  if $name == "" then "skogai usage --complete " else "skogai module complete \($name) " end
-  + "{% for word in words %}{{ word | shell_quote }} {% endfor %}";
+  if $name == "" then "skogai usage --complete {% for word in words %}{{ word | shell_quote }} {% endfor %}"
+  else "skogai __complete argc --module \($name) -- {{ words | shell_join }}" end;
 
 def path_type: (. // "") | ascii_upcase
   | if test("DIR|FOLDER") then "dir"

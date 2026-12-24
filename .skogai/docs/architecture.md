@@ -24,7 +24,7 @@ skogai/skogai (hub)                       skogai/cli (this repo)
 
 | Piece | Lives | Notes |
 | --- | --- | --- |
-| `skogai` binary | this repo | Read-only built-ins: `usage`, `manpage`, `env`, `doctor`, `commands`, `log`, `help`, and `__complete` for TAB |
+| `skogai` binary | this repo | Built-ins (listed with their effects in [reference.md](reference.md)), and `__complete` for TAB |
 | `skogai-<name>` extensions | any commands dir or `PATH` | Run as child processes; describe themselves for completion. See [extensions.md](extensions.md) |
 | Claude Code plugins | `plugins/<name>/`, marketplace in `.claude-plugin/` | `skogai-events` runs `skogai events hook` (`src/cli/events/`) for every Claude Code hook event |
 | `skogai-runner`, `skogai events publish` | outside this repo; `src/cli/events/publish.rs` | Write `run.jsonl`; `skogai log` only reads it. See [run-log.md](run-log.md) |

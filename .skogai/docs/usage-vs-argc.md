@@ -14,7 +14,7 @@ Based on two things: the same small CLI described to both engines and probed ([R
 - **At the prompt, argc does more.** It completes inside a word and checks computed choices against the rest of the line.
 - **As a contract, usage does more.** Conflicts, effects, output schemas, exit codes, hidden commands, examples and generated docs have no argc counterpart.
 - **Speed does not decide it.** Both engines answer in a few milliseconds. What costs time is what the CLI does around them.
-- **They combine.** A bash module can be an argc script and reach the Rust `skogai` through a generated `.usage.kdl` sidecar, with its dynamic completion intact.
+- **They combine.** A bash module can be an argc script and reach the Rust `skogai` through a generated `.usage.kdl` sidecar (`skogai module kdl --write`), with its dynamic completion intact.
 
 ## What only argc does
 
@@ -46,7 +46,7 @@ Both do static choices, dynamic completion with descriptions, defaults, environm
 
 ## argc traps
 
-Each was hit while building the argc edition. `skogai module check` reports the ones marked ✔.
+Each was hit while building the argc edition. `skogai module check` reports the ones marked ✔, and an exit 1 that is not turned into 2.
 
 - A rejected command line exits 1 and `--help` goes to stderr, both fixed in argc's code. The launcher rewrites them.
 - ``--x=80[`fn`]`` is taken as a literal default; a default and computed choices cannot be combined. ✔

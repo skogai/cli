@@ -6,6 +6,7 @@ pub mod events;
 pub mod help;
 pub mod log;
 pub mod manpage;
+pub mod module;
 pub mod plugin;
 pub mod smallhours;
 pub mod spec;
@@ -93,6 +94,12 @@ pub enum Command {
     /// plugin follows the installed skogai.
     Plugin(plugin::PluginArgs),
 
+    /// Make modules, check them, and keep their usage specs in step
+    ///
+    /// A module is an extension in a commands/ directory: a folder of executables for plain
+    /// verbs, or one argc script for a command with options, validation or completion.
+    Module(module::ModuleArgs),
+
     /// Update skogai, the hub and every module that installs something
     ///
     /// In order, stopping at the first step that fails: `mise use --global` for skogai past
@@ -134,6 +141,7 @@ pub fn dispatch(cli: Cli) -> Result<ExitStatus, SkogaiError> {
         Command::Log(args) => log::run(&args, &ctx, &output),
         Command::Events(args) => events::run(&args, &ctx, &output),
         Command::Plugin(args) => plugin::run(&args),
+        Command::Module(args) => module::run(&args, &ctx, &output),
         Command::Update(args) => update::run(&args, &ctx),
         Command::Smallhours(args) => smallhours::run(&args),
         Command::Help(args) => help::run(&args, &ctx, &output),

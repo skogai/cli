@@ -90,6 +90,7 @@ Owner chose this after comparing both engines on the same CLI (`.skogai/docs/usa
 - The `skogai` binary stays on clap and `usage-lib`: one definition, effects, output schemas, exit codes, generated docs, a signed release.
 - An extension written in bash is an argc script. Its tags are its manifest (commands, settings, tools, `effect`), and it reaches the binary through a generated `skogai-<name>.usage.kdl` sidecar (`skogai module kdl --write`), so it completes and is described like any other extension.
 - An extension in another language uses its own parser and ships a usage spec.
+- 2026-12-24: folders of executables are a second module style, see "Two module styles".
 - `argc/` stays an unshipped prototype. Its module ideas (manifest, `module new/check`, `skogai config` with `SKOGAI_<MODULE>_<KEY>` settings, addressable layers) are candidates for the Rust binary, each decided on its own.
 
 ## 2026-12-14 Plugins are found beside the binary
@@ -119,3 +120,12 @@ Writing a `CHANGELOG.md` line by hand for every release was a step people skippe
 ## 2026-12-17 Linux-only releases
 
 `release.yml` builds `x86_64` and `aarch64` Linux only. The macOS and Windows builds had no known users and waited in GitHub's macOS runner queue, holding up every release. `scripts/install.sh` refuses other systems with a pointer to `cargo`. Adding a target back is one matrix row (plus `.zip` patterns for Windows).
+
+## 2026-12-24 Two module styles, and `skogai module` is built in
+
+Owner agreed after comparing `argc/` with 0.13.0:
+
+- A module is either a **folder** of executables run by the hub's `module` runner, for plain verbs such as `health`, `test` and `install`, or an **argc script**, once a command needs options, validation or completion. `skogai module new` makes the first, `--argc` the second. This narrows "argc for bash extensions", which knew only the second.
+- `module new`, `check` and `kdl` are built in, because nothing released could regenerate an argc module's sidecar. `new` had to come along: a built-in name always wins, so the hub's `skogai-module` can no longer run. The runner and the template stay in the hub.
+- An argc module turns argc's exit 1 for a rejected command line into 2 itself, in its last lines, so it keeps the exit code contract under any launcher. `module check` warns when it does not.
+- `argc/` is frozen. `skogai config` in Rust is the last thing to take from it (its `modules/skogai-config` is the design); after that everything but `compare/` can go.

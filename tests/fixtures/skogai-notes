@@ -1,0 +1,27 @@
+#!/usr/bin/env bash
+# @describe Keep notes
+#
+# One file per note.
+# @meta require-tools argc
+
+# @cmd Add a note
+# @alias a
+# @meta effect write
+# @option --tag*,[work|home] <TAG>   Tags
+# @option --from <FILE:.md>          Read it from a file
+# @flag -f --force $NOTES_FORCE      Overwrite
+# @option --pair <KEY> <VALUE>       Two values
+# @arg title!                        Title
+add() { echo add; }
+
+# @cmd Show a note
+# @meta effect read
+# @option --lines=20 <N>             How many
+# @arg note![`_choice_note`]         Which one
+show() { echo "show $argc_note"; }
+
+_choice_note() { printf 'ada\tFirst\nbob\tSecond\n'; }
+
+argc_code=$(argc --argc-eval "$0" "$@") || exit
+[[ $argc_code != "command cat >&2"*$'\nexit 1' ]] || argc_code=${argc_code%1}2
+eval "$argc_code"

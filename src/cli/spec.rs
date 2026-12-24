@@ -21,6 +21,7 @@ use crate::cli::commands::CommandsReport;
 use crate::cli::doctor::DoctorReport;
 use crate::cli::env::EnvReport;
 use crate::cli::log::RunSummary;
+use crate::cli::module::ModuleCheckReport;
 use crate::extspec;
 
 /// The oldest usage that must be able to read the released spec.
@@ -372,6 +373,64 @@ fn annotate_commands(root: &mut SpecCommand) {
         "",
     )];
     complete_with(path, "plugin", "plugins");
+
+    // The worst of its subcommands.
+    command(root, &["module"]).effect = Some(SpecCommandEffect::Write);
+
+    let new = command(root, &["module", "new"]);
+    new.effect = Some(SpecCommandEffect::Write);
+    new.outputs = vec![text_output("The path of the new folder or script")];
+    new.exit_codes = vec![
+        SpecExitCode::new(1, "No module runner and template found, or argc is missing"),
+        SpecExitCode::new(2, "Bad or reserved name, or it already exists"),
+        SpecExitCode::new(4, "Could not write the module"),
+    ];
+    new.examples = vec![
+        example("skogai module new backup", "Start a folder of verbs", ""),
+        example(
+            "skogai module new --argc notes",
+            "Start a command with options and completion",
+            "",
+        ),
+    ];
+    complete_type(new, "name", "none");
+    complete_type(new, "dir", "dir");
+
+    let check = command(root, &["module", "check"]);
+    check.effect = Some(SpecCommandEffect::Read);
+    check.outputs = vec![
+        text_output("One line per finding: module, error or warn, message"),
+        json_output::<ModuleCheckReport>("The modules checked and every finding"),
+    ];
+    check.exit_codes = vec![
+        SpecExitCode::new(0, "The checks ran; read the findings on stdout"),
+        SpecExitCode::new(1, "argc is missing"),
+        SpecExitCode::new(3, "There is an error and --strict was given"),
+    ];
+    check.examples = vec![example(
+        "skogai module check --strict",
+        "Gate a commit on healthy modules",
+        "Also exits 3 when a usage sidecar is out of date",
+    )];
+    complete_with(check, "module", "argc-modules");
+
+    let kdl = command(root, &["module", "kdl"]);
+    kdl.effect = Some(SpecCommandEffect::Write);
+    kdl.outputs = vec![
+        kdl_output()
+            .help("One `cmd` node per module; with --write, the path of each sidecar")
+            .default_output(),
+    ];
+    kdl.exit_codes = vec![
+        SpecExitCode::new(1, "argc is missing or cannot parse a module"),
+        SpecExitCode::new(4, "Could not write a sidecar"),
+    ];
+    kdl.examples = vec![example(
+        "skogai module kdl --write mail",
+        "Update a sidecar after changing the script",
+        "",
+    )];
+    complete_with(kdl, "module", "argc-modules");
 
     let update = command(root, &["update"]);
     update.effect = Some(SpecCommandEffect::Write);

@@ -20,6 +20,7 @@ pub const RESERVED_COMMANDS: &[&str] = &[
     "log",
     "events",
     "plugin",
+    "module",
     "update",
     "smallhours",
     "help",
@@ -220,7 +221,7 @@ fn extract_external_name(file_name: &str) -> Option<&str> {
     Some(rest)
 }
 
-fn is_executable_file(path: &Path) -> bool {
+pub(crate) fn is_executable_file(path: &Path) -> bool {
     let Ok(meta) = fs::metadata(path) else {
         return false;
     };

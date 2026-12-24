@@ -884,6 +884,220 @@ Print the directory of a Claude Code plugin that ships with this skogai
 claude --plugin-dir "$(skogai plugin path skogai-events)"
 ```
 
+## `skogai module`
+
+- **Usage:** `skogai module <SUBCOMMAND>`
+- **Effect:** modifies state
+- **Source code:** [`src/cli/module.rs`](https://github.com/skogai/cli/blob/master/src/cli/module.rs)
+
+Make modules, check them, and keep their usage specs in step
+
+A module is an extension in a commands/ directory: a folder of executables for plain verbs, or one argc script for a command with options, validation or completion.
+
+### Exit Status
+
+| Code | Meaning |
+| ---- | ------- |
+| `0` | Success, or pure check produced a verdict |
+| `1` | Runtime or tool error |
+| `2` | Usage error, bad arguments, or unknown command |
+| `3` | Policy, contract, or strict check rejection |
+| `4` | Filesystem IO or atomic apply failure |
+
+## `skogai module new`
+
+- **Usage:** `skogai module new [--argc] [--dir <DIR>] <NAME>`
+- **Effect:** modifies state
+- **Source code:** [`src/cli/module.rs`](https://github.com/skogai/cli/blob/master/src/cli/module.rs)
+
+Make a module: a folder of verbs, or with --argc one argc script
+
+A folder suits plain verbs such as health, test and install. It is copied from module.template/ beside the `module` runner in a commands/ directory, and a folder that is already there is kept and only linked. Use --argc for a command that needs options, validation or completion.
+
+### Arguments
+- **``** — Lowercase letters, digits and dashes
+
+### Flags
+- **`--argc`** — Write an argc script instead of a folder
+- **`--dir <DIR>`** — Directory to make it in [default: beside the runner; with --argc, commands/ in the config dir]
+
+### Output Formats
+
+- **`text`** (default) — The path of the new folder or script
+
+  **Framing:** `text`
+
+### Exit Status
+
+| Code | Meaning |
+| ---- | ------- |
+| `0` | Success, or pure check produced a verdict |
+| `1` | No module runner and template found, or argc is missing |
+| `2` | Bad or reserved name, or it already exists |
+| `3` | Policy, contract, or strict check rejection |
+| `4` | Could not write the module |
+
+### Examples
+
+**Start a folder of verbs**
+
+```sh
+skogai module new backup
+```
+
+**Start a command with options and completion**
+
+```sh
+skogai module new --argc notes
+```
+
+## `skogai module check`
+
+- **Usage:** `skogai module check [--strict] [MODULE]…`
+- **Effect:** read-only
+- **Source code:** [`src/cli/module.rs`](https://github.com/skogai/cli/blob/master/src/cli/module.rs)
+
+Check argc modules against what a skogai module has to be
+
+Finds the mistakes argc accepts silently, and a usage sidecar that no longer matches the script. The findings are data, so it exits 0 unless --strict is given.
+
+### Arguments
+- **``** — Modules by name or path; every active argc module when omitted
+
+### Flags
+- **`--strict`** — Exit with code 3 if there is an error
+
+### Output Formats
+
+- **`text`** (default) — One line per finding: module, error or warn, message
+
+  **Framing:** `text`
+- **`json`** — The modules checked and every finding
+
+  **Framing:** `json`; **Select:** `--json`
+
+  **Media type:** `application/json`
+
+  <details><summary>Schema</summary>
+
+  ```json
+  {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "title": "ModuleCheckReport",
+    "type": "object",
+    "properties": {
+      "modules": {
+        "description": "The modules that were checked.",
+        "type": "array",
+        "items": {
+          "type": "string"
+        }
+      },
+      "findings": {
+        "type": "array",
+        "items": {
+          "$ref": "#/$defs/Finding"
+        }
+      }
+    },
+    "required": [
+      "modules",
+      "findings"
+    ],
+    "$defs": {
+      "Finding": {
+        "type": "object",
+        "properties": {
+          "module": {
+            "type": "string"
+          },
+          "level": {
+            "$ref": "#/$defs/Level"
+          },
+          "message": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "module",
+          "level",
+          "message"
+        ]
+      },
+      "Level": {
+        "type": "string",
+        "enum": [
+          "error",
+          "warn"
+        ]
+      }
+    }
+  }
+  ```
+
+  </details>
+
+### Exit Status
+
+| Code | Meaning |
+| ---- | ------- |
+| `0` | The checks ran; read the findings on stdout |
+| `1` | argc is missing |
+| `2` | Usage error, bad arguments, or unknown command |
+| `3` | There is an error and --strict was given |
+| `4` | Filesystem IO or atomic apply failure |
+
+### Examples
+
+**Gate a commit on healthy modules**
+
+Also exits 3 when a usage sidecar is out of date
+
+```sh
+skogai module check --strict
+```
+
+## `skogai module kdl`
+
+- **Usage:** `skogai module kdl [--all] [--write] [MODULE]…`
+- **Effect:** modifies state
+- **Source code:** [`src/cli/module.rs`](https://github.com/skogai/cli/blob/master/src/cli/module.rs)
+
+Print the usage spec (KDL) of argc modules, translated from their tags
+
+With --write it goes into skogai-&lt;name>.usage.kdl, the sidecar that gives the module its help, effect and completion in skogai.
+
+### Arguments
+- **``** — Modules by name or path
+
+### Flags
+- **`--all`** — Every active argc module
+- **`--write`** — Write the sidecar of each module and print its path
+
+### Output Formats
+
+- **`kdl`** (default) — One `cmd` node per module; with --write, the path of each sidecar
+
+  **Framing:** `text`
+
+### Exit Status
+
+| Code | Meaning |
+| ---- | ------- |
+| `0` | Success, or pure check produced a verdict |
+| `1` | argc is missing or cannot parse a module |
+| `2` | Usage error, bad arguments, or unknown command |
+| `3` | Policy, contract, or strict check rejection |
+| `4` | Could not write a sidecar |
+
+### Examples
+
+**Update a sidecar after changing the script**
+
+```sh
+skogai module kdl --write mail
+```
+
 ## `skogai update`
 
 - **Usage:** `skogai update [--dry-run] [VERSION]`

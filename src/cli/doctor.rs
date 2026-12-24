@@ -338,7 +338,7 @@ fn check_tool(name: &str, required: bool, path_env: Option<&OsStr>) -> CheckItem
     }
 }
 
-fn find_on_path(bin: &str, path_env: Option<&OsStr>) -> Option<PathBuf> {
+pub(crate) fn find_on_path(bin: &str, path_env: Option<&OsStr>) -> Option<PathBuf> {
     let raw = path_env?;
     for dir in std::env::split_paths(raw) {
         if dir.as_os_str().is_empty() {

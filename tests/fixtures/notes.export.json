@@ -1,0 +1,322 @@
+{
+  "name": "skogai-notes",
+  "describe": "Keep notes\n\nOne file per note.",
+  "version": null,
+  "aliases": [],
+  "flag_options": [
+    {
+      "id": "help",
+      "names": [
+        "-h",
+        "--help"
+      ],
+      "describe": "",
+      "flag": true,
+      "notations": [],
+      "required": false,
+      "multiple_values": false,
+      "multiple_occurs": false,
+      "num_args": [
+        0,
+        0
+      ],
+      "delimiter": null,
+      "terminated": false,
+      "prefixed": false,
+      "assigned": false,
+      "default": null,
+      "choice": null,
+      "env": null,
+      "inherited": false
+    },
+    {
+      "id": "version",
+      "names": [
+        "-V",
+        "--version"
+      ],
+      "describe": "",
+      "flag": true,
+      "notations": [],
+      "required": false,
+      "multiple_values": false,
+      "multiple_occurs": false,
+      "num_args": [
+        0,
+        0
+      ],
+      "delimiter": null,
+      "terminated": false,
+      "prefixed": false,
+      "assigned": false,
+      "default": null,
+      "choice": null,
+      "env": null,
+      "inherited": false
+    }
+  ],
+  "positionals": [],
+  "envs": [],
+  "subcommands": [
+    {
+      "name": "add",
+      "describe": "Add a note",
+      "version": null,
+      "aliases": [
+        "a"
+      ],
+      "flag_options": [
+        {
+          "id": "tag",
+          "names": [
+            "--tag"
+          ],
+          "describe": "Tags",
+          "flag": false,
+          "notations": [
+            "TAG"
+          ],
+          "required": false,
+          "multiple_values": true,
+          "multiple_occurs": true,
+          "num_args": [
+            1,
+            1
+          ],
+          "delimiter": ",",
+          "terminated": false,
+          "prefixed": false,
+          "assigned": false,
+          "default": null,
+          "choice": {
+            "type": "Values",
+            "data": [
+              "work",
+              "home"
+            ]
+          },
+          "env": null,
+          "inherited": false
+        },
+        {
+          "id": "from",
+          "names": [
+            "--from"
+          ],
+          "describe": "Read it from a file",
+          "flag": false,
+          "notations": [
+            "FILE:.MD"
+          ],
+          "required": false,
+          "multiple_values": false,
+          "multiple_occurs": false,
+          "num_args": [
+            1,
+            1
+          ],
+          "delimiter": null,
+          "terminated": false,
+          "prefixed": false,
+          "assigned": false,
+          "default": null,
+          "choice": null,
+          "env": null,
+          "inherited": false
+        },
+        {
+          "id": "force",
+          "names": [
+            "-f",
+            "--force"
+          ],
+          "describe": "Overwrite",
+          "flag": true,
+          "notations": [],
+          "required": false,
+          "multiple_values": false,
+          "multiple_occurs": false,
+          "num_args": [
+            0,
+            0
+          ],
+          "delimiter": null,
+          "terminated": false,
+          "prefixed": false,
+          "assigned": false,
+          "default": null,
+          "choice": null,
+          "env": "NOTES_FORCE",
+          "inherited": false
+        },
+        {
+          "id": "pair",
+          "names": [
+            "--pair"
+          ],
+          "describe": "Two values",
+          "flag": false,
+          "notations": [
+            "KEY",
+            "VALUE"
+          ],
+          "required": false,
+          "multiple_values": true,
+          "multiple_occurs": false,
+          "num_args": [
+            2,
+            2
+          ],
+          "delimiter": null,
+          "terminated": false,
+          "prefixed": false,
+          "assigned": false,
+          "default": null,
+          "choice": null,
+          "env": null,
+          "inherited": false
+        },
+        {
+          "id": "help",
+          "names": [
+            "-h",
+            "--help"
+          ],
+          "describe": "Print help",
+          "flag": true,
+          "notations": [],
+          "required": false,
+          "multiple_values": false,
+          "multiple_occurs": false,
+          "num_args": [
+            0,
+            0
+          ],
+          "delimiter": null,
+          "terminated": false,
+          "prefixed": false,
+          "assigned": false,
+          "default": null,
+          "choice": null,
+          "env": null,
+          "inherited": false
+        }
+      ],
+      "positionals": [
+        {
+          "id": "title",
+          "describe": "Title",
+          "notation": "TITLE",
+          "required": true,
+          "multiple": false,
+          "delimiter": null,
+          "terminated": false,
+          "default": null,
+          "choice": null,
+          "env": null
+        }
+      ],
+      "envs": [],
+      "subcommands": [],
+      "metadata": {
+        "effect": "write"
+      },
+      "command_fn": "add"
+    },
+    {
+      "name": "show",
+      "describe": "Show a note",
+      "version": null,
+      "aliases": [],
+      "flag_options": [
+        {
+          "id": "lines",
+          "names": [
+            "--lines"
+          ],
+          "describe": "How many",
+          "flag": false,
+          "notations": [
+            "N"
+          ],
+          "required": false,
+          "multiple_values": false,
+          "multiple_occurs": false,
+          "num_args": [
+            1,
+            1
+          ],
+          "delimiter": null,
+          "terminated": false,
+          "prefixed": false,
+          "assigned": false,
+          "default": {
+            "type": "Value",
+            "value": "20"
+          },
+          "choice": null,
+          "env": null,
+          "inherited": false
+        },
+        {
+          "id": "help",
+          "names": [
+            "-h",
+            "--help"
+          ],
+          "describe": "Print help",
+          "flag": true,
+          "notations": [],
+          "required": false,
+          "multiple_values": false,
+          "multiple_occurs": false,
+          "num_args": [
+            0,
+            0
+          ],
+          "delimiter": null,
+          "terminated": false,
+          "prefixed": false,
+          "assigned": false,
+          "default": null,
+          "choice": null,
+          "env": null,
+          "inherited": false
+        }
+      ],
+      "positionals": [
+        {
+          "id": "note",
+          "describe": "Which one",
+          "notation": "NOTE",
+          "required": true,
+          "multiple": false,
+          "delimiter": null,
+          "terminated": false,
+          "default": null,
+          "choice": {
+            "type": "Fn",
+            "data": [
+              "_choice_note",
+              true
+            ]
+          },
+          "env": null
+        }
+      ],
+      "envs": [],
+      "subcommands": [],
+      "metadata": {
+        "effect": "read"
+      },
+      "command_fn": "show"
+    }
+  ],
+  "require_tools": [
+    "argc"
+  ],
+  "metadata": {
+    "require-tools": "argc"
+  },
+  "command_fn": null
+}
