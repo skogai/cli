@@ -6,6 +6,12 @@ Entries before 0.2.0 were reconstructed from git history.
 
 ## [Unreleased]
 
+## [0.17.1] - 2026-12-25
+
+### Changed
+
+- The `skogai-modules` skill warns about optional flags that turn into an empty argument.
+
 ## [0.17.0] - 2026-12-25
 
 ### Added
@@ -335,7 +341,8 @@ The `skogai` binary, usage spec, man page and skill are unchanged from 0.1.3. Th
 
 - First release: the `skogai` CLI scaffold with its usage spec, and the signed packslip release workflow.
 
-[Unreleased]: https://github.com/skogai/cli/compare/v0.17.0...HEAD
+[Unreleased]: https://github.com/skogai/cli/compare/v0.17.1...HEAD
+[0.17.1]: https://github.com/skogai/cli/compare/v0.17.0...v0.17.1
 [0.17.0]: https://github.com/skogai/cli/compare/v0.16.2...v0.17.0
 [0.16.2]: https://github.com/skogai/cli/compare/v0.16.1...v0.16.2
 [0.16.1]: https://github.com/skogai/cli/compare/v0.16.0...v0.16.1

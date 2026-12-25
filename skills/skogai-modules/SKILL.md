@@ -72,6 +72,7 @@ Data files go in a folder `<name>/` beside the script. Find it with `dirname "$(
 - Any line that starts with `# @` is a tag, also in a heredoc.
 - `argc --argc-eval "$0"` fails after a `cd` when `$0` is relative, so do not `cd` at the top level.
 - Unset `argc_*` are really unset: under `set -u` write `${argc_x:-}`. An array is fine as `"${argc_xs[@]}"`.
+- `"${argc_dry_run:+--dry-run}"` passes an empty argument when the flag is off, and shellharden adds those quotes on commit. Pass optional flags on through an array: `[[ -z ${argc_dry_run:-} ]] || flags+=(--dry-run)`. Test the command without its flags too.
 
 When unsure what a tag does, run `argc --argc-eval ./skogai-<name> <args>` and read the bash it prints.
 
