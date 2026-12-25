@@ -111,6 +111,7 @@ jobs:
           test -s skogai.1
           grep -Fq '.TH ' skogai.1
           test -f skills/skogai/SKILL.md
+          test -f skills/skogai-modules/SKILL.md
       - name: Upload usage spec and man page
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
@@ -123,6 +124,7 @@ jobs:
             cli-spec/usage=asset:skogai.usage.kdl
             man=asset:skogai.1
             skill/skogai=repo:skills/skogai
+            skill/skogai-modules=repo:skills/skogai-modules
 
   publish:
     needs: [packslip]

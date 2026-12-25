@@ -6,6 +6,21 @@ Entries before 0.2.0 were reconstructed from git history.
 
 ## [Unreleased]
 
+## [0.17.0] - 2026-12-25
+
+### Added
+
+- The `skogai-modules` skill: how to write, test and convert a module. It ships with the release beside the `skogai` skill.
+- `skogai module check` warns about a module that exits 0 when no command is given.
+
+### Changed
+
+- A module is always one argc script. `skogai module new` makes one without `--argc`, which is still accepted and does nothing. The new template has validated choices and exits 2 without a command.
+
+### Removed
+
+- `skogai module new` no longer makes a folder of verbs. Folders already linked to a `module` runner keep running.
+
 ## [0.16.2] - 2026-12-25
 
 ### Fixed
@@ -320,7 +335,8 @@ The `skogai` binary, usage spec, man page and skill are unchanged from 0.1.3. Th
 
 - First release: the `skogai` CLI scaffold with its usage spec, and the signed packslip release workflow.
 
-[Unreleased]: https://github.com/skogai/cli/compare/v0.16.2...HEAD
+[Unreleased]: https://github.com/skogai/cli/compare/v0.17.0...HEAD
+[0.17.0]: https://github.com/skogai/cli/compare/v0.16.2...v0.17.0
 [0.16.2]: https://github.com/skogai/cli/compare/v0.16.1...v0.16.2
 [0.16.1]: https://github.com/skogai/cli/compare/v0.16.0...v0.16.1
 [0.16.0]: https://github.com/skogai/cli/compare/v0.15.5...v0.16.0

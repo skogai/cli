@@ -1,8 +1,7 @@
 //! `skogai module`: make modules, check them, and keep their usage sidecars in step.
 //!
-//! A module is an extension in a `commands/` directory, in one of two shapes: a folder of
-//! executables run by the hub's `module` runner, for plain verbs, or one argc script, for a
-//! command with options, validation or completion.
+//! A module is an extension in a `commands/` directory, written as one argc script: its comment
+//! tags define the commands, validate the input and give help, completion and effect.
 
 use std::fs;
 use std::io::Write;
@@ -31,12 +30,10 @@ pub struct ModuleArgs {
 
 #[derive(Debug, Subcommand)]
 pub enum ModuleCommand {
-    /// Make a module: a folder of verbs, or with --argc one argc script
+    /// Make a module: an argc script with its usage sidecar
     ///
-    /// A folder suits plain verbs such as health, test and install. It is copied from
-    /// module.template/ beside the `module` runner in a commands/ directory, and a folder that
-    /// is already there is kept and only linked. Use --argc for a command that needs options,
-    /// validation or completion.
+    /// The script's comment tags define its commands, options and valid values. After changing
+    /// them, run `skogai module kdl --write <name>` and `skogai module check <name>`.
     New(NewArgs),
 
     /// Check argc modules against what a skogai module has to be
@@ -58,11 +55,11 @@ pub struct NewArgs {
     #[arg(value_name = "NAME")]
     pub name: String,
 
-    /// Write an argc script instead of a folder
-    #[arg(long)]
+    /// Does nothing: every module is an argc script. Kept for callers from before 0.17.
+    #[arg(long, hide = true)]
     pub argc: bool,
 
-    /// Directory to make it in [default: beside the runner; with --argc, commands/ in the config dir]
+    /// Directory to make it in [default: commands/ in the config dir]
     #[arg(long, value_name = "DIR")]
     pub dir: Option<PathBuf>,
 }
@@ -393,7 +390,13 @@ fn check_module(module: &Module) -> Result<Found, SkogaiError> {
     }
     let script = fs::read_to_string(path).unwrap_or_default();
     if script.contains("eval \"$(argc --argc-eval") {
-        let message = "a rejected command line exits 1, and skogai's contract says 2; end it the way `skogai module new --argc` does";
+        let message = "a rejected command line exits 1, and skogai's contract says 2; end it the way `skogai module new` does";
+        found.push((Level::Warn, message.to_string()));
+    }
+    let groups = !list(&export, "subcommands").is_empty();
+    let idle = export["command_fn"].is_null() && export["default_subcommand"].is_null();
+    if groups && idle && !script.contains("$# -gt 0") {
+        let message = "without a command it prints help and exits 0, and skogai's contract says 2; end it the way `skogai module new` does";
         found.push((Level::Warn, message.to_string()));
     }
     match extspec::find_sidecar(path) {
@@ -487,9 +490,6 @@ fn check_command(cmd: &Value, at: &str, covered: bool, found: &mut Found) {
 
 // --- new -------------------------------------------------------------------------
 
-const RUNNER: &str = "module";
-const TEMPLATE: &str = "module.template";
-
 const ARGC_TEMPLATE: &str = r#"#!/usr/bin/env bash
 # @describe TODO say what {{name}} is
 # @meta version 0.1.0
@@ -497,24 +497,26 @@ const ARGC_TEMPLATE: &str = r#"#!/usr/bin/env bash
 # @meta require-tools argc
 
 # shellcheck disable=SC2154 # argc_* are assigned by --argc-eval
-set -o pipefail
+set -euo pipefail
 
-# @cmd TODO say what hello does
+# @cmd TODO say what show does
 # @meta effect read
-# @arg who[?`_choice_who`]  TODO say what it is
-hello() {
-    echo "hello ${argc_who:-world}"
+# @arg name![`_choice_name`]  TODO say what it is
+show() {
+    echo "$argc_name"
 }
 
-# One candidate per line: value, tab, description. Runs on every TAB, so keep it read-only and
-# fast. Without the `?` in the tag, argc also rejects anything that is not listed here.
-_choice_who() {
-    printf 'world\tEveryone\n'
+# The valid names, one per line; argc rejects any other. Runs on every TAB, so keep it read-only
+# and fast. Write [?`_choice_name`] in the tag to only suggest them.
+_choice_name() {
+    echo example
 }
 
 # argc exits 1 when it rejects a command line; skogai's contract says 2.
 argc_code=$(argc --argc-eval "$0" "$@") || exit
 [[ $argc_code != "command cat >&2"*$'\nexit 1' ]] || argc_code=${argc_code%1}2
+# Without a command argc prints the help and exits 0; that is a usage error too.
+[ $# -gt 0 ] || argc_code="{ ${argc_code%exit 0}} >&2; exit 2"
 eval "$argc_code"
 "#;
 
@@ -528,12 +530,8 @@ fn new(args: &NewArgs, ctx: &SkogaiContext, output: &Output) -> Result<ExitStatu
     if is_builtin_or_reserved(name) {
         return Err(SkogaiError::Usage(format!("{name} is a built-in")));
     }
-    let made = if args.argc {
-        let commands = || ctx.config_dir.path.join("commands");
-        new_argc(name, &args.dir.clone().unwrap_or_else(commands))?
-    } else {
-        new_folder(name, args.dir.as_deref(), ctx)?
-    };
+    let commands = || ctx.config_dir.path.join("commands");
+    let made = new_argc(name, &args.dir.clone().unwrap_or_else(commands))?;
     print(&format!("{}\n", made.display()))?;
     output.warn(&format!("made skogai {name}; try: skogai {name} --help"));
     Ok(ExitStatus::Ok)
@@ -567,77 +565,6 @@ fn new_argc(name: &str, dir: &Path) -> Result<PathBuf, SkogaiError> {
     Ok(module.path)
 }
 
-fn new_folder(name: &str, dir: Option<&Path>, ctx: &SkogaiContext) -> Result<PathBuf, SkogaiError> {
-    let home = ctx
-        .commands_dirs
-        .iter()
-        .map(|d| d.path.as_path())
-        .find(|d| is_executable_file(&d.join(RUNNER)) && d.join(TEMPLATE).is_dir())
-        .ok_or_else(|| {
-            SkogaiError::Runtime(format!(
-                "no commands/ directory has the `{RUNNER}` runner and {TEMPLATE}/; use --argc for a module that needs neither"
-            ))
-        })?;
-    let dir = dir.unwrap_or(home);
-    let link = free_path(dir, name)?;
-    let folder = dir.join(name);
-    if !folder.exists() {
-        copy_dir(&home.join(TEMPLATE), &folder)?;
-    } else if !folder.is_dir() {
-        let folder = folder.display();
-        return Err(SkogaiError::Usage(format!("not a folder: {folder}")));
-    }
-    fill_in(&folder, name)?;
-    let same = fs::canonicalize(dir).ok() == fs::canonicalize(home).ok();
-    let target = if same {
-        PathBuf::from(RUNNER)
-    } else {
-        fs::canonicalize(home.join(RUNNER)).map_err(|e| SkogaiError::io(home, e))?
-    };
-    symlink(&target, &link).map_err(|e| SkogaiError::io(&link, e))?;
-    Ok(folder)
-}
-
-fn entries(dir: &Path) -> Result<Vec<PathBuf>, SkogaiError> {
-    let read = || {
-        fs::read_dir(dir)?
-            .map(|entry| Ok(entry?.path()))
-            .collect::<std::io::Result<_>>()
-    };
-    read().map_err(|e| SkogaiError::io(dir, e))
-}
-
-fn copy_dir(from: &Path, to: &Path) -> Result<(), SkogaiError> {
-    fs::create_dir_all(to).map_err(|e| SkogaiError::io(to, e))?;
-    for path in entries(from)? {
-        let target = to.join(path.file_name().unwrap_or_default());
-        if path.is_dir() {
-            copy_dir(&path, &target)?;
-        } else {
-            fs::copy(&path, &target).map_err(|e| SkogaiError::io(&path, e))?;
-        }
-    }
-    Ok(())
-}
-
-/// Put the name where the template says `{{name}}`, in every text file of the folder.
-fn fill_in(dir: &Path, name: &str) -> Result<(), SkogaiError> {
-    for path in entries(dir)? {
-        // A dropped-in folder may link elsewhere; only its own files are changed.
-        if path.is_symlink() {
-            continue;
-        }
-        if path.is_dir() {
-            fill_in(&path, name)?;
-        } else if let Ok(text) = fs::read_to_string(&path)
-            && text.contains("{{name}}")
-        {
-            atomic_write(&path, text.replace("{{name}}", name).as_bytes())?;
-        }
-    }
-    Ok(())
-}
-
 #[cfg(unix)]
 fn make_executable(path: &Path) -> std::io::Result<()> {
     use std::os::unix::fs::PermissionsExt;
@@ -647,14 +574,4 @@ fn make_executable(path: &Path) -> std::io::Result<()> {
 #[cfg(not(unix))]
 fn make_executable(_path: &Path) -> std::io::Result<()> {
     Ok(())
-}
-
-#[cfg(unix)]
-fn symlink(target: &Path, link: &Path) -> std::io::Result<()> {
-    std::os::unix::fs::symlink(target, link)
-}
-
-#[cfg(not(unix))]
-fn symlink(_target: &Path, _link: &Path) -> std::io::Result<()> {
-    Err(std::io::ErrorKind::Unsupported.into())
 }

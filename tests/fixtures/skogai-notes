@@ -24,4 +24,5 @@ _choice_note() { printf 'ada\tFirst\nbob\tSecond\n'; }
 
 argc_code=$(argc --argc-eval "$0" "$@") || exit
 [[ $argc_code != "command cat >&2"*$'\nexit 1' ]] || argc_code=${argc_code%1}2
+[ $# -gt 0 ] || argc_code="{ ${argc_code%exit 0}} >&2; exit 2"
 eval "$argc_code"

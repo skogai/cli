@@ -48,14 +48,9 @@ The hub's `skogai-fj` does all of this, generated from another program's help.
 
 ## Modules ([`src/cli/module.rs`](../../src/cli/module.rs), [`src/argc.rs`](../../src/argc.rs))
 
-A module is an extension made by `skogai module new`, in one of two styles:
+A module is an extension made by `skogai module new`: one argc script that describes itself through a generated sidecar. How to write one is the [`skogai-modules` skill](../../skills/skogai-modules/SKILL.md), which ships with the release.
 
-| Style | For | Describes itself through |
-| --- | --- | --- |
-| Folder `<name>/` with `skogai-<name>` linked to the hub's `module` runner | plain verbs: `health`, `test`, `install` | the runner's `--usage` |
-| One argc script (`--argc`) | options, validation, completion | a generated sidecar |
-
-After changing an argc module's tags, run `skogai module kdl --write <name>`; `skogai module check` reports a sidecar that no longer matches. `check` and `kdl` only parse the script (`argc --argc-export`). TAB on an argument with a choice function goes usage → sidecar → `skogai __complete argc --module <name>` → argc, and does run that function.
+After changing a module's tags, run `skogai module kdl --write <name>`; `skogai module check` reports a sidecar that no longer matches. `check` and `kdl` only parse the script (`argc --argc-export`). TAB on an argument with a choice function goes usage → sidecar → `skogai __complete argc --module <name>` → argc, and does run that function.
 
 ## Templates are fixtures
 

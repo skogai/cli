@@ -974,24 +974,23 @@ A module is an extension in a commands/ directory: a folder of executables for p
 
 ## `skogai module new`
 
-- **Usage:** `skogai module new [--argc] [--dir <DIR>] <NAME>`
+- **Usage:** `skogai module new [--dir <DIR>] <NAME>`
 - **Effect:** modifies state
 - **Source code:** [`src/cli/module.rs`](https://github.com/skogai/cli/blob/master/src/cli/module.rs)
 
-Make a module: a folder of verbs, or with --argc one argc script
+Make a module: an argc script with its usage sidecar
 
-A folder suits plain verbs such as health, test and install. It is copied from module.template/ beside the `module` runner in a commands/ directory, and a folder that is already there is kept and only linked. Use --argc for a command that needs options, validation or completion.
+The script's comment tags define its commands, options and valid values. After changing them, run `skogai module kdl --write <name>` and `skogai module check <name>`.
 
 ### Arguments
 - **``** — Lowercase letters, digits and dashes
 
 ### Flags
-- **`--argc`** — Write an argc script instead of a folder
-- **`--dir <DIR>`** — Directory to make it in [default: beside the runner; with --argc, commands/ in the config dir]
+- **`--dir <DIR>`** — Directory to make it in [default: commands/ in the config dir]
 
 ### Output Formats
 
-- **`text`** (default) — The path of the new folder or script
+- **`text`** (default) — The path of the new script
 
   **Framing:** `text`
 
@@ -1000,23 +999,23 @@ A folder suits plain verbs such as health, test and install. It is copied from m
 | Code | Meaning |
 | ---- | ------- |
 | `0` | Success, or pure check produced a verdict |
-| `1` | No module runner and template found, or argc is missing |
+| `1` | argc is missing |
 | `2` | Bad or reserved name, or it already exists |
 | `3` | Policy, contract, or strict check rejection |
 | `4` | Could not write the module |
 
 ### Examples
 
-**Start a folder of verbs**
+**Start a module in the hub**
 
 ```sh
-skogai module new backup
+skogai module new notes
 ```
 
-**Start a command with options and completion**
+**Start one that belongs to this repo**
 
 ```sh
-skogai module new --argc notes
+skogai module new --dir .skogai/commands notes
 ```
 
 ## `skogai module check`

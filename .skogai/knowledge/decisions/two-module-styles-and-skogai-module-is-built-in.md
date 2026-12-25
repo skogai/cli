@@ -1,10 +1,10 @@
 ---
 type: decision
-status: accepted
+status: superseded
 date: 2026-12-24
 deciders: [skogix]
 supersedes: []
-superseded_by: []
+superseded_by: [modules-are-argc-scripts]
 concerns: []
 ---
 
