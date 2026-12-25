@@ -3,7 +3,7 @@
 # Cargo.toml, Cargo.lock, and CHANGELOG.md's `## [Unreleased]` entries under
 # `## [X.Y.Z] - date` with their compare link. It commits, tags and pushes
 # nothing: once `ci` passes on master, tag-release.yml tags the new version and
-# releases it (DECISIONS.md "Releases are tagged by CI, not by hand").
+# releases it (decision releases-are-tagged-by-ci-not-by-hand).
 #
 # Usage: scripts/bump.sh [patch|minor|major|X.Y.Z]   (default: patch)
 set -euo pipefail

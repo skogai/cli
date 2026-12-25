@@ -44,11 +44,11 @@ Built in 0.15.0; what it fixes is in `.skogai/docs/doctor.md`. Left out of the f
 
 **Parked on 2026-12-11.** Real mail through agentmail waits (DECISIONS.md). A way for agents and the owner to talk through the CLI is still wanted, but its shape is open. The entries below are kept as input for it.
 
-The order is set by hub `DECISIONS.md:16-22`. The identity rule is at hub `DECISIONS.md:5-13`.
+The order is set by hub decision `roadmap-bootstrap-first`. The identity rule is at hub decision `agent-mail-identity`.
 
 | Command | Shape | Effect | State | Source |
 |---|---|---|---|---|
-| `skogai env`: new keys `agent` (`SKOGAI_AGENT`), `repo` (origin basename, lowercased, dir-name fallback) and `mailbox` (`agent+repo@skogai.se`) | built-in | read | spec'd | hub issue #1; hub `DECISIONS.md:7-12` |
+| `skogai env`: new keys `agent` (`SKOGAI_AGENT`), `repo` (origin basename, lowercased, dir-name fallback) and `mailbox` (`agent+repo@skogai.se`) | built-in | read | spec'd | hub issue #1; hub decision `agent-mail-identity` |
 | `skogai doctor`: warn when `SKOGAI_AGENT` is unset | built-in | read | spec'd | hub issue #1 |
 | `skogai mail inbox [--unread] [--agent] [--repo] [--all]` | external `skogai-mail` | read | spec'd, prototype as a mise task | hub issue #3; agentmail `mise-tasks/inbox`, `AGENTS.md:33` |
 | `skogai mail read <id>` (marks the message read) | external | write | spec'd, prototype | hub issue #3; agentmail `mise-tasks/read` |
@@ -65,7 +65,7 @@ Owner backlog items that fit here, both about identity:
 
 ## Milestone 2: hub as one command (hub milestone #3, no issues yet)
 
-Per hub `DECISIONS.md:21`, this milestone puts "agent tasks, submodule sync, gitlink bumps behind `skogai`". These are the first write commands. FEATURES.md lines 68-71 list what they need: `effect=write|destructive` used for real, `fs::atomic_write`, exit `4` on apply failure, and doctor checks that become fixes.
+Per hub decision `roadmap-bootstrap-first`, this milestone puts "agent tasks, submodule sync, gitlink bumps behind `skogai`". These are the first write commands. FEATURES.md lines 68-71 list what they need: `effect=write|destructive` used for real, `fs::atomic_write`, exit `4` on apply failure, and doctor checks that become fixes.
 
 ### The write convention
 
@@ -77,8 +77,8 @@ Decided in DECISIONS.md (2026-12-11, "Write commands write when run"): normal co
 |---|---|---|---|---|
 | `skogai tasks [--json]`: list mise tasks tagged `agent` | built-in or external | read | idea | hub `AGENTS.md:16` (`mise tasks ls --tag agent --json`) |
 | `skogai tasks run <name>` | external | write | idea | hub `AGENTS.md:16` (`mise run --tag agent`) |
-| `skogai sync`: submodules initialised and on their tracked branch | external | write | idea; its check exists in `doctor` (`src/cli/doctor/submodules.rs`) | hub `DECISIONS.md:21` |
-| `skogai bump <submodule>`: move a gitlink and commit "Bump <name> to <sha>" | external | write | idea; done by hand today (hub log: "Bump cli submodule to 4637a74") | hub `DECISIONS.md:21` |
+| `skogai sync`: submodules initialised and on their tracked branch | external | write | idea; its check exists in `doctor` (`src/cli/doctor/submodules.rs`) | hub decision `roadmap-bootstrap-first` |
+| `skogai bump <submodule>`: move a gitlink and commit "Bump <name> to <sha>" | external | write | idea; done by hand today (hub log: "Bump cli submodule to 4637a74") | hub decision `roadmap-bootstrap-first` |
 | `skogai doctor --fix` | built-in, write mode | write | done, 0.15.0 | FEATURES.md line 71 |
 | `skogai config get\|set\|unset\|list\|env\|files` | Rust, shape open | read/write | prototype in bash, to be rebuilt in Rust (DECISIONS.md 2026-12-11): `v0.0.1` tagged, the mise-backed 0.0.2 on master | skogai2-cli `AGENTS.md:107-120`, `docs/config.md`; runner `modules/core/argc.sh:25-119`; monorepo proposal U1 (`03-unified-proposal.md:39`) |
 | `skogai check [<dot>]`: type-check a `.skogai` dir | external | read | spec'd; runs today as `mise run dash:check` | dash `type/tool/skogai.md:19-28`; runner `TODO.md:19` |
@@ -93,7 +93,7 @@ Notes:
 
 ## Milestone 3: orchestration (hub milestone #4, no issues yet)
 
-Per hub `DECISIONS.md:22`, this milestone covers "herdr and work orders; builds on identity and mail". The monorepo proposal deferred work orders (U5) on 2026-11-19 in favour of plain issues to PRs. These entries are design input, not committed work.
+Per hub decision `roadmap-bootstrap-first`, this milestone covers "herdr and work orders; builds on identity and mail". The monorepo proposal deferred work orders (U5) on 2026-11-19 in favour of plain issues to PRs. These entries are design input, not committed work.
 
 | Command | Shape | Effect | State | Source |
 |---|---|---|---|---|
@@ -139,4 +139,4 @@ From FEATURES.md lines 75-82. These make new commands cheap and safe for agents:
 
 The questions on the write convention, config and promoting mail were answered on 2026-12-11 and are recorded in DECISIONS.md.
 
-1. **Mise tasks as commands:** proposal U3 (`03-unified-proposal.md:61-63`) makes mise tasks the command interface in every repo, and hub `DECISIONS.md:21` puts hub work behind `skogai`. The owner asked "make mise tasks into commands as well?" One way to do that: `skogai` lists mise tasks tagged `agent` as commands (`skogai <task>` runs `mise run <task>`). They would get completion from the task's usage spec through the same mount that externals use. This is open until the owner confirms the shape.
+1. **Mise tasks as commands:** proposal U3 (`03-unified-proposal.md:61-63`) makes mise tasks the command interface in every repo, and hub decision `roadmap-bootstrap-first` puts hub work behind `skogai`. The owner asked "make mise tasks into commands as well?" One way to do that: `skogai` lists mise tasks tagged `agent` as commands (`skogai <task>` runs `mise run <task>`). They would get completion from the task's usage spec through the same mount that externals use. This is open until the owner confirms the shape.

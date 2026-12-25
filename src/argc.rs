@@ -1,6 +1,6 @@
 //! argc scripts as extensions: reading their tags, and translating them to a usage spec.
 //!
-//! An extension written in bash is an argc script (DECISIONS.md, "argc for bash extensions").
+//! An extension written in bash is an argc script (decision `argc-for-bash-extensions`).
 //! Its comment tags are its manifest. `argc --argc-export` prints them as JSON without running
 //! the script, and [`to_kdl`] turns that into the sidecar the rest of skogai reads.
 

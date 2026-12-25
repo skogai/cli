@@ -68,7 +68,7 @@ jobs:
           persist-credentials: false
       - name: Install Rust target
         run: rustup target add ${{ matrix.target }}
-      # Uploads skogai-<target>.tar.gz to the release. Linux only (DECISIONS.md). plugins/ sits
+      # Uploads skogai-<target>.tar.gz to the release. Linux only (decision linux-only-releases). plugins/ sits
       # beside the binary, where `skogai plugin path` looks for it.
       - uses: taiki-e/upload-rust-binary-action@f0d45ae91ee7b8ee928de7a9d04d893a08bcbec6 # v1
         with:
