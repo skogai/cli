@@ -1138,10 +1138,16 @@ esac
         let report = serde_json::from_str(&stdout_str(&out)).unwrap();
         (out.status.code(), report)
     };
+    // By name: a machine without fnox or usage has entries for those first.
+    let fix_status = |report: &Value, check: &str| -> String {
+        let fixes = report["fixes"].as_array().unwrap();
+        let fix = fixes.iter().find(|f| f["check"] == check);
+        let fix = fix.unwrap_or_else(|| panic!("no {check} fix in {report}"));
+        fix["status"].as_str().unwrap().to_string()
+    };
     let (code, report) = fix(&[]);
     assert_eq!(code, Some(0), "{report}");
-    assert_eq!(report["fixes"][0]["check"], "fnox_age_key");
-    assert_eq!(report["fixes"][0]["status"], "fixed");
+    assert_eq!(fix_status(&report, "fnox_age_key"), "fixed");
     assert_eq!(status_of(&report, "fnox_age_key"), "ok");
     assert_eq!(status_of(&report, "fnox_secrets"), "ok");
     let mode = fs::metadata(&age_key).unwrap().permissions().mode() & 0o777;
@@ -1150,8 +1156,7 @@ esac
     // The fake mise refuses `install`: a fix that fails exits 4 and says so.
     let (code, report) = fix(&[("FAKE_MISE_INSTALLED", "false")]);
     assert_eq!(code, Some(4), "{report}");
-    assert_eq!(report["fixes"][0]["check"], "mise_tools");
-    assert_eq!(report["fixes"][0]["status"], "failed");
+    assert_eq!(fix_status(&report, "mise_tools"), "failed");
 }
 
 fn git(dir: &Path, args: &[&str]) {
