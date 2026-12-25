@@ -9,6 +9,6 @@
 /graft/
 
 # argc-completions-generate: tools install.sh downloads, and compile scratch space.
-# completions/ is its output and is committed.
+# Its output goes to ~/.local/src/argc-completions, not here.
 /bin/
 /cache/

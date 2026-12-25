@@ -22,7 +22,8 @@
 
 ## Vendored: argc-completions
 
-- `skills/argc-completions-generate/`, root `install.sh`, `utils/`, `bridges/` and `scripts/init-shell.sh` are unmodified copies from `sigoden/argc-completions` (MIT, `LICENSES/argc-completions.txt`; at `f140bf8`). The skill resolves them from the repo root, so keep the paths; copy them again to update, don't edit them.
+- `skills/argc-completions-generate/`, root `install.sh`, `utils/`, `bridges/` and `scripts/init-shell.sh` are unmodified copies from `sigoden/argc-completions` (MIT, `LICENSES/argc-completions.txt`; at `f140bf8`), except the "Paths and prerequisites" section of its `SKILL.md`. Keep that section when copying them again; don't edit the rest.
+- That section sends all work to the `skogai/argc-completions` checkout at `~/.local/src/argc-completions`, so generated completions go there and not into this repo.
 - Root `install.sh` sets up that skill's tools and can edit a shell rc. It does not install `skogai`; `scripts/install.sh` does.
 
 ## CLI & Exit Code Contract

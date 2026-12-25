@@ -6,6 +6,12 @@ Entries before 0.2.0 were reconstructed from git history.
 
 ## [Unreleased]
 
+## [0.15.4] - 2026-12-25
+
+### Changed
+
+- The `argc-completions-generate` skill adds completions to the `skogai/argc-completions` checkout at `~/.local/src/argc-completions`, and clones it when it is missing, instead of writing them into this repo.
+
 ## [0.15.3] - 2026-12-25
 
 ### Added
@@ -286,7 +292,8 @@ The `skogai` binary, usage spec, man page and skill are unchanged from 0.1.3. Th
 
 - First release: the `skogai` CLI scaffold with its usage spec, and the signed packslip release workflow.
 
-[Unreleased]: https://github.com/skogai/cli/compare/v0.15.3...HEAD
+[Unreleased]: https://github.com/skogai/cli/compare/v0.15.4...HEAD
+[0.15.4]: https://github.com/skogai/cli/compare/v0.15.3...v0.15.4
 [0.15.3]: https://github.com/skogai/cli/compare/v0.15.2...v0.15.3
 [0.15.2]: https://github.com/skogai/cli/compare/v0.15.1...v0.15.2
 [0.15.1]: https://github.com/skogai/cli/compare/v0.15.0...v0.15.1

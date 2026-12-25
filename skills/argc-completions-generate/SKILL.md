@@ -9,7 +9,9 @@ Router for cross-cutting conventions and routing. Procedures live in `<SKILL_ROO
 
 ## Paths and prerequisites
 
-- `<SKILL_ROOT>`: this skill's directory. `<REPO_ROOT>`: the repository root, same as `ARGC_COMPLETIONS_ROOT`.
+- Completions belong in the `skogai/argc-completions` checkout at `~/.local/src/argc-completions`, never in `skogai/cli`, wherever this skill was loaded from. If it is missing, run `git clone https://github.com/skogai/argc-completions ~/.local/src/argc-completions`.
+- `<REPO_ROOT>`: that checkout, same as `ARGC_COMPLETIONS_ROOT`. `<SKILL_ROOT>`: `<REPO_ROOT>/skills/argc-completions-generate`. The scripts write to the repository they are run from, so always run that copy.
+- Commit a finished `<REPO_ROOT>/completions/<root>.sh` in that checkout.
 - Replace both with absolute paths before running a command or dispatching a subagent; in shell use `$ARGC_COMPLETIONS_ROOT`. Command-argument placeholders such as `<root>` and `<completion.sh>` are separate.
 - `<SKILL_ROOT>/scripts/preflight.sh <root>` prints both roots plus per-command state; without `<root>` it prints only the roots (`mode=paths`). `<root>` keys every artifact path; preflight owns the `invoke=` form and `<SKILL_ROOT>/references/generate-structure.md` §1 explains it.
 - Requires `argc`, `jq`, `bash >= 5`, `gawk`, `sed`, `grep`, `find`; run `<REPO_ROOT>/install.sh` once. Setup, `yq`, and portability are in `<SKILL_ROOT>/references/setup.md`.
