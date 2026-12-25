@@ -4,8 +4,6 @@
 //! `usage mcp`, the reference in `.skogai/docs/reference.md` and the command tables in the
 //! README and the skill. Add metadata here, never in one of those.
 
-use std::collections::HashMap;
-
 use clap::CommandFactory;
 use schemars::JsonSchema;
 use usage::error::UsageErr;
@@ -148,10 +146,12 @@ pub fn build_docs_spec() -> Spec {
 }
 
 /// [`build_usage_spec`] with the mount replaced by the commands in `externals_kdl`, for
-/// consumers that do not run mounts, such as `usage mcp`.
+/// consumers that do not run mounts, such as `usage mcp`. Mounts of the extensions' own are
+/// run and replaced too.
 pub fn build_inlined_spec(externals_kdl: String) -> Result<Spec, UsageErr> {
     let mut spec = build_usage_spec();
-    let outputs = HashMap::from([(extspec::MOUNT_RUN.to_string(), externals_kdl)]);
+    let mut outputs = extspec::mount_outputs(&externals_kdl);
+    outputs.insert(extspec::MOUNT_RUN.to_string(), externals_kdl);
     spec.resolve_mount_outputs(&outputs)?;
     Ok(spec)
 }

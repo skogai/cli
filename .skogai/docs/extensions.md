@@ -38,6 +38,14 @@ All extensions are asked at once, so the slowest one sets the wait. The resolved
 
 **Completers.** Top-level `complete` nodes of the mounting spec don't reach a mounted command. Put `complete` inside the `arg`. `skogai __complete runs --module <m>`, `outcomes`, `modules` and `commands` are there to be used from an extension's spec.
 
+**Big specs.** Every active spec is read at every TAB on any `skogai` command, so a few thousand lines are felt everywhere. Keep the first level in the sidecar and give each subcommand a `mount run="skogai <name> __spec <sub>"`, which completion runs only below it; `skogai help` and `usage --all` run them all. Three traps:
+
+- usage puts global flags typed before the mount after the *first word* of `run`, which here is `skogai`. Declare them per level instead.
+- It looks for subcommands only until the first value, so `issue edit 1 labels --add` needs the subcommand, its flags and its values declared as the parent's as well.
+- A `run` completer that prints nothing makes TAB offer file names; one that exits non-zero offers nothing.
+
+The hub's `skogai-fj` does all of this, generated from another program's help.
+
 ## Modules ([`src/cli/module.rs`](../../src/cli/module.rs), [`src/argc.rs`](../../src/argc.rs))
 
 A module is an extension made by `skogai module new`, in one of two styles:

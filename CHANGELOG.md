@@ -6,6 +6,10 @@ Entries before 0.2.0 were reconstructed from git history.
 
 ## [Unreleased]
 
+### Fixed
+
+- `skogai help <name>` and `skogai usage --all` failed when an extension's spec has a `mount` of its own. They now run it and show what it mounts.
+
 ## [0.16.1] - 2026-12-25
 
 ### Changed

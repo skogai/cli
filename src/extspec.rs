@@ -10,6 +10,7 @@
 //!
 //! A spec must declare exactly one command named `<name>`; anything else falls through.
 
+use std::collections::{BTreeSet, HashMap};
 use std::io::Read;
 use std::path::{Path, PathBuf};
 use std::process::{Command, Stdio};
@@ -226,10 +227,58 @@ fn script_usage(exe: &Path, name: &str) -> Option<Result<String, String>> {
     Some(check(&kdl, name).map(|()| kdl).map_err(broken))
 }
 
+/// The output of every mount the specs in `kdl` declare, and of the mounts in those, by
+/// their `run` command. Completion runs such a mount only below its command; whoever renders
+/// the whole tree needs them all. One that fails mounts nothing.
+#[must_use]
+pub fn mount_outputs(kdl: &str) -> HashMap<String, String> {
+    let mut outputs = HashMap::new();
+    let mut runs = mounts_in(kdl);
+    while !runs.is_empty() {
+        let found: Vec<(String, String)> = std::thread::scope(|scope| {
+            let workers: Vec<_> = runs
+                .into_iter()
+                .map(|run| {
+                    scope.spawn(move || {
+                        let out = capture(Command::new("sh").args(["-c", &run]));
+                        (
+                            run,
+                            out.filter(|kdl| parse(kdl).is_ok()).unwrap_or_default(),
+                        )
+                    })
+                })
+                .collect();
+            workers.into_iter().filter_map(|w| w.join().ok()).collect()
+        });
+        runs = found.iter().flat_map(|(_, kdl)| mounts_in(kdl)).collect();
+        outputs.extend(found);
+        runs.retain(|run| !outputs.contains_key(run));
+    }
+    outputs
+}
+
+fn mounts_in(kdl: &str) -> BTreeSet<String> {
+    fn walk(cmd: &usage::SpecCommand, runs: &mut BTreeSet<String>) {
+        runs.extend(cmd.mounts.iter().map(|mount| mount.run.clone()));
+        for sub in cmd.subcommands.values() {
+            walk(sub, runs);
+        }
+    }
+    let mut runs = BTreeSet::new();
+    if let Ok(spec) = parse(kdl) {
+        walk(&spec.cmd, &mut runs);
+    }
+    runs
+}
+
 /// Run `<exe> --usage` and return its stdout when it exits 0 within [`EXEC_TIMEOUT`].
 fn exec_usage(exe: &Path) -> Option<String> {
-    let mut child = Command::new(exe)
-        .arg("--usage")
+    capture(Command::new(exe).arg("--usage"))
+}
+
+/// The stdout of `command` when it exits 0 within [`EXEC_TIMEOUT`].
+fn capture(command: &mut Command) -> Option<String> {
+    let mut child = command
         .stdin(Stdio::null())
         .stdout(Stdio::piped())
         .stderr(Stdio::null())

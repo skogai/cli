@@ -886,6 +886,45 @@ fn shipped_extension_specs_are_valid() {
     }
 }
 
+#[cfg(unix)]
+#[test]
+fn an_extensions_own_mounts_show_in_help_and_usage_all() {
+    use std::os::unix::fs::PermissionsExt;
+    let tmp = tempdir().unwrap();
+    let dir = tmp.path().join("commands");
+    fs::create_dir_all(&dir).unwrap();
+    let exe = dir.join("skogai-big");
+    fs::write(&exe, "#!/bin/sh\n").unwrap();
+    fs::set_permissions(&exe, fs::Permissions::from_mode(0o755)).unwrap();
+    // A mount, one inside its output, and one that fails: that one mounts nothing.
+    let part = tmp.path().join("part.kdl");
+    fs::write(
+        &part,
+        "cmd view help=\"See one\" { mount run=\"echo 'cmd deep help=Deeper'\"; }\n",
+    )
+    .unwrap();
+    let sidecar = format!(
+        "cmd big help=\"Big\" {{\n cmd repo help=\"Repos\" {{ mount run=\"cat '{}'\"; }}\n cmd gone help=\"Gone\" {{ mount run=\"exit 3\"; }}\n}}\n",
+        part.display()
+    );
+    fs::write(dir.join("skogai-big.usage.kdl"), sidecar).unwrap();
+    let run = |args: &[&str]| {
+        let out = isolated_cmd(tmp.path(), tmp.path())
+            .env("SKOGAI_COMMANDS", &dir)
+            .args(args)
+            .output()
+            .unwrap();
+        assert_eq!(out.status.code(), Some(0), "stderr: {}", stderr_str(&out));
+        stdout_str(&out)
+    };
+    assert!(run(&["help", "big"]).contains("Repos"));
+    assert!(run(&["help", "big", "repo"]).contains("See one"));
+    assert!(run(&["help", "big", "repo", "view"]).contains("Deeper"));
+    let all: usage::Spec = run(&["usage", "--all"]).parse().unwrap();
+    let repo = &all.cmd.subcommands["big"].subcommands["repo"];
+    assert!(repo.mounts.is_empty() && repo.subcommands.contains_key("view"));
+}
+
 #[test]
 fn help_covers_builtins_and_externals() {
     let tmp = tempdir().unwrap();
