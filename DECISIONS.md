@@ -129,3 +129,7 @@ Owner agreed after comparing `argc/` with 0.13.0:
 - `module new`, `check` and `kdl` are built in, because nothing released could regenerate an argc module's sidecar. `new` had to come along: a built-in name always wins, so the hub's `skogai-module` can no longer run. The runner and the template stay in the hub.
 - An argc module turns argc's exit 1 for a rejected command line into 2 itself, in its last lines, so it keeps the exit code contract under any launcher. `module check` warns when it does not.
 - `argc/` is frozen. `skogai config` in Rust is the last thing to take from it (its `modules/skogai-config` is the design); after that everything but `compare/` can go.
+
+## 2026-12-25 The turn journal is not committed by default
+
+skogai-events `journal` only writes the file; committing it is a separate setting, `commit_journal`, off by default. With one switch for both, every turn made a commit, and pushing the public hub published prompts and replies.

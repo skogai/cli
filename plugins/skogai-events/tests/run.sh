@@ -50,6 +50,7 @@ rm -rf "$repo/.skogai"
 
 # Mod settings as Claude Code exports them.
 export CLAUDE_PLUGIN_OPTION_ENABLED=true CLAUDE_PLUGIN_OPTION_JOURNAL=true \
+  CLAUDE_PLUGIN_OPTION_COMMIT_JOURNAL=true \
   CLAUDE_PLUGIN_OPTION_WRITE_STATE=true
 
 row UserPromptSubmit $other '{"prompt": "an older turn"}' | hook UserPromptSubmit
@@ -105,6 +106,15 @@ commits=$(git -C "$repo" rev-list --count HEAD)
 row Stop $p '{"last_assistant_message": "x"}' | CLAUDE_PLUGIN_OPTION_JOURNAL=false hook Stop
 check "settings: journal off writes and commits nothing" "1 $commits" \
   "$(grep -c '^## ' "$repo/.skogai/logs/journal.md") $(git -C "$repo" rev-list --count HEAD)"
+
+# commit_journal is off unless set: the entry is written, nothing is committed or staged.
+git init -q "$repo/uncommitted"
+row Stop $p '{"last_assistant_message": "x"}' | jq -c --arg cwd "$repo/uncommitted" '.cwd = $cwd' |
+  env -u CLAUDE_PLUGIN_OPTION_COMMIT_JOURNAL CLAUDE_PLUGIN_OPTION_WRITE_STATE=false \
+    sh -c "$(jq -r '.hooks.Stop[0].hooks[0].command' "$hooks")"
+check "settings: journal alone writes the entry and commits nothing" "journal entry|1|0|" \
+  "$(jq -r .action "$repo/uncommitted/.skogai/logs/event.jsonl")|$(grep -c '^## ' "$repo/uncommitted/.skogai/logs/journal.md")|$(git -C "$repo/uncommitted" rev-list --all --count)|$(git -C "$repo/uncommitted" diff --cached --name-only)"
+rm -rf "$repo/uncommitted"
 
 # An ignored journal is written, never committed, and not a failure.
 mkdir "$repo/ignored"

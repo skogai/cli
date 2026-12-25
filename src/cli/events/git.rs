@@ -67,7 +67,7 @@ pub fn write_state(root: &Path, dir: &Path) -> Result<(), SkogaiError> {
     Ok(())
 }
 
-/// Commit only `path`, leaving the rest of the index alone. `None` when there was nothing to
+/// With `commit_journal` on: commit only `path`, leaving the rest of the index alone. `None` when there was nothing to
 /// commit: no file, a file outside the repo, one the repo ignores, or no change.
 pub fn commit_journal(root: &Path, path: &Path) -> Option<&'static str> {
     const FAILED: &str = "journal commit (failed)";

@@ -3,7 +3,7 @@
 A Claude Code plugin for acting upon hook events. Every event runs `skogai events hook <Event>`, every action is logged, and the status line shows the event being acted upon. What it does and why is in [FEATURES.md](FEATURES.md):
 
 - **Event log:** one JSON row per event we act upon in `.skogai/logs/event.jsonl` at the git root.
-- **Diff as handover:** on `Stop`, appends the turn (prompt, reply, tool uses) to `.skogai/logs/journal.md` at the git root and commits only that file (other work and the log are left alone). Optional git steps run `git add -A`, `wt step commit` and `wt merge`.
+- **Diff as handover:** on `Stop`, appends the turn (prompt, reply, tool uses) to `.skogai/logs/journal.md` at the git root. Optional git steps commit only that file (`commit_journal`), or run `git add -A`, `wt step commit` and `wt merge`.
 - **Status line:** shows `hook: <event>` from the log's last row.
 
 By default it logs every event and shows it in the status line; the journal, the state files and the git steps are off until switched on in the [settings](#settings).
@@ -64,7 +64,8 @@ Mod settings (`userConfig` in `.claude-plugin/plugin.json`). Set them with `/plu
 | `enabled` | `true` | Master switch. Off: nothing is logged, journaled, written or run |
 | `events` | `*` | Hook events to log, space-separated; globs such as `Post*` work. The journal needs `UserPromptSubmit` and `PostToolUse*`. `MessageDisplay` writes a row per batch of streamed lines, so leave it out for a quieter log |
 | `log_path` | `.skogai/logs/event.jsonl` | Event log, relative to the git root or absolute |
-| `journal` | `false` | On `Stop`, append the turn to the journal and commit only that file (not when it is gitignored) |
+| `journal` | `false` | On `Stop`, append the turn to the journal. Only writes the file |
+| `commit_journal` | `false` | With `journal` on, also commit the journal, and only that file, after every turn (not when it is gitignored). The commits hold prompts and replies, and the next push publishes them |
 | `journal_path` | `.skogai/logs/journal.md` | Turn journal, relative to the git root or absolute |
 | `write_state` | `false` | Write `git-diff`, `git-diff-cached` and `wt-step-diff` on `SessionStart`, `UserPromptSubmit` and `Stop` |
 | `state_dir` | `.skogai/tmp` | Where the state files go |

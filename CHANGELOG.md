@@ -6,6 +6,14 @@ Entries before 0.2.0 were reconstructed from git history.
 
 ## [Unreleased]
 
+### Added
+
+- skogai-events: the `commit_journal` setting, off by default, commits the turn journal after every turn.
+
+### Changed
+
+- skogai-events: `journal` only writes the journal file. It also committed it after every turn, so the next push published prompts and replies. Set `commit_journal` to get the commits back.
+
 ## [0.15.5] - 2026-12-25
 
 ### Removed

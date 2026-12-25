@@ -159,7 +159,9 @@ fn act<F: Fn(&str) -> Option<String>>(
                 let path = settings.journal(root);
                 write_journal(input, &settings.log(root), root, &path)?;
                 done.push("journal entry".to_string());
-                done.extend(git::commit_journal(root, &path).map(str::to_string));
+                if settings.on("commit_journal") {
+                    done.extend(git::commit_journal(root, &path).map(str::to_string));
+                }
             }
             done.extend(git::steps(root, "stop", settings));
         }
