@@ -6,6 +6,8 @@ Entries before 0.2.0 were reconstructed from git history.
 
 ## [Unreleased]
 
+## [0.15.0] - 2026-12-25
+
 ### Added
 
 - `skogai doctor --fix` makes the simple repairs and checks again: a private fnox age key, `MISE_DEFAULT_CONFIG_FILENAME` for the next login, missing submodules and missing hub tools. Everything else is listed as `manual` with what to do. `--dry-run` shows the repairs without making them, and a failed one exits 4.
@@ -258,7 +260,8 @@ The `skogai` binary, usage spec, man page and skill are unchanged from 0.1.3. Th
 
 - First release: the `skogai` CLI scaffold with its usage spec, and the signed packslip release workflow.
 
-[Unreleased]: https://github.com/skogai/cli/compare/v0.14.0...HEAD
+[Unreleased]: https://github.com/skogai/cli/compare/v0.15.0...HEAD
+[0.15.0]: https://github.com/skogai/cli/compare/v0.14.0...v0.15.0
 [0.14.0]: https://github.com/skogai/cli/compare/v0.13.0...v0.14.0
 [0.13.0]: https://github.com/skogai/cli/compare/v0.12.0...v0.13.0
 [0.12.0]: https://github.com/skogai/cli/compare/v0.11.0...v0.12.0
