@@ -65,8 +65,8 @@ pub enum Command {
     /// hub's mise setup (config loaded, min_version, tools installed, and whether this skogai is
     /// the one mise installed); submodules; the fnox age
     /// key and `fnox check` (values are never printed); mise activation and skogai completion in
-    /// this shell; whether Claude Code knows the skogai plugin marketplace; the active agent
-    /// (`SKOGAI_AGENT`); and the discovered extensions and their usage specs.
+    /// this shell; whether Claude Code knows the skogai plugin marketplace and has its plugins
+    /// up to date; the active agent (`SKOGAI_AGENT`); and the discovered extensions and their usage specs.
     ///
     /// The verdict is data, so a failed check still exits 0 unless --strict is given.
     ///

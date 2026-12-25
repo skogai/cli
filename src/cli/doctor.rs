@@ -150,7 +150,7 @@ pub fn build_report(
         checks.extend(shell::checks(hub, hub_mise, mise_env));
     }
 
-    // 7. Claude Code knows where skogai's plugins come from.
+    // 7. Claude Code knows where skogai's plugins come from, and has them up to date.
     checks.extend(claude::checks(
         find_on_path("claude", path_env).as_deref(),
         mise_env.claude_config_dir.as_deref(),

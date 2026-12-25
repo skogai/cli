@@ -106,6 +106,16 @@ row Stop $p '{"last_assistant_message": "x"}' | CLAUDE_PLUGIN_OPTION_JOURNAL=fal
 check "settings: journal off writes and commits nothing" "1 $commits" \
   "$(grep -c '^## ' "$repo/.skogai/logs/journal.md") $(git -C "$repo" rev-list --count HEAD)"
 
+# An ignored journal is written, never committed, and not a failure.
+mkdir "$repo/ignored"
+git -C "$repo/ignored" init -q
+echo '/.skogai/logs/' >"$repo/ignored/.gitignore"
+err=$(row Stop $p '{"last_assistant_message": "x"}' | jq -c --arg cwd "$repo/ignored" '.cwd = $cwd' |
+  CLAUDE_PLUGIN_OPTION_WRITE_STATE=false hook Stop 2>&1)
+check "an ignored journal is written but not committed" "journal entry|1|" \
+  "$(jq -r .action "$repo/ignored/.skogai/logs/event.jsonl")|$(grep -c '^## ' "$repo/ignored/.skogai/logs/journal.md")|$err"
+rm -rf "$repo/ignored"
+
 # enabled off: nothing at all.
 before=$(wc -l <"$log")
 CLAUDE_PLUGIN_OPTION_ENABLED=false hook UserPromptSubmit <<<"$(row UserPromptSubmit $p)"

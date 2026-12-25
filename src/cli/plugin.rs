@@ -89,6 +89,14 @@ pub(crate) fn names() -> Vec<String> {
     names
 }
 
+/// The version of the plugin `name` that ships with this binary.
+pub(crate) fn shipped_version(name: &str) -> Option<String> {
+    let manifest = find_plugin(&installed_roots(), name)?.join(MANIFEST);
+    let manifest: serde_json::Value =
+        serde_json::from_str(&std::fs::read_to_string(manifest).ok()?).ok()?;
+    manifest["version"].as_str().map(str::to_string)
+}
+
 pub fn run(args: &PluginArgs) -> Result<ExitStatus, SkogaiError> {
     let PluginCommand::Path(path_args) = &args.command;
     let roots = installed_roots();

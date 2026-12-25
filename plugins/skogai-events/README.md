@@ -64,7 +64,7 @@ Mod settings (`userConfig` in `.claude-plugin/plugin.json`). Set them with `/plu
 | `enabled` | `true` | Master switch. Off: nothing is logged, journaled, written or run |
 | `events` | `*` | Hook events to log, space-separated; globs such as `Post*` work. The journal needs `UserPromptSubmit` and `PostToolUse*`. `MessageDisplay` writes a row per batch of streamed lines, so leave it out for a quieter log |
 | `log_path` | `.skogai/logs/event.jsonl` | Event log, relative to the git root or absolute |
-| `journal` | `false` | On `Stop`, append the turn to the journal and commit only that file |
+| `journal` | `false` | On `Stop`, append the turn to the journal and commit only that file (not when it is gitignored) |
 | `journal_path` | `.skogai/logs/journal.md` | Turn journal, relative to the git root or absolute |
 | `write_state` | `false` | Write `git-diff`, `git-diff-cached` and `wt-step-diff` on `SessionStart`, `UserPromptSubmit` and `Stop` |
 | `state_dir` | `.skogai/tmp` | Where the state files go |

@@ -26,7 +26,7 @@ Each check maps to one step of the hub's fresh-machine setup (`$hub/.skogai/docs
 | `git` | `submodules` | the hub has `.gitmodules` |
 | `fnox` | `fnox_age_key` (`~/.config/fnox/age.txt`, mode 600), `fnox_secrets` (`mise exec -- fnox check` in the hub) | the hub has `fnox.toml`. `fnox_secrets` is skipped unless mise loads the hub config and the key passed |
 | `shell` | `mise_activated`, `skogai_completions` (`mise completion <shell> --tool skogai`) | the hub has the mise config |
-| `claude` | `claude_marketplace` (`warn` when `known_marketplaces.json` has no `skogai`) | `claude` is on PATH |
+| `claude` | `claude_marketplace` (`warn` when `known_marketplaces.json` has no `skogai`), `claude_plugins` (`warn` when an installed skogai plugin has no `sourceCommand`, so Claude Code never updates it, or is another version than this skogai ships; only when one is installed) | `claude` is on PATH |
 | `identity` | `agent` (`warn` when `SKOGAI_AGENT` is unset), `repo` | always; `repo` only inside a git repo |
 | `commands` | `external_commands` (`warn` when anything is shadowed), `command_specs` (`warn` when a sidecar or `#USAGE` header is there but cannot be used; reads files, runs nothing) | always |
 
@@ -35,6 +35,7 @@ Facts that are not obvious from the code:
 - `mise_config_env` also accepts `MISE_DEFAULT_CONFIG_FILENAME` set in a systemd `environment.d/*.conf` file (Linux), because that is how the hub sets it before mise starts.
 - `mise_activated` accepts `MISE_SHELL` (from `mise activate`) or `__MISE_SESSION`/`__MISE_DIFF` (from `mise hook-env`, which the hub's Claude Code `SessionStart` hook runs). Under Claude Code (`CLAUDECODE` set) the fix text points at that hook.
 - `skogai_version` reads the same `mise ls --current --json` as `mise_tools` and runs nothing else; it never looks up the latest release, so doctor stays offline. A debug build is always `ok`, because a checkout puts `target/debug` first on PATH on purpose.
+- `claude_plugins` reads `installed_plugins.json` and runs nothing. A debug build skips the version comparison, because it ships the checkout's plugins. The fix stays `manual`: Claude Code asks a person to accept the marketplace command.
 - `hub_dir` is required only when it came from `$SKOGAI`, because a wrong explicit setting is an error and a missing default is not.
 - mise and fnox commands can't run in the cloud container (mise.run is blocked), so changes to them are tested with fake `mise` scripts in `tests/cli.rs`.
 

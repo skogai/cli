@@ -6,6 +6,16 @@ Entries before 0.2.0 were reconstructed from git history.
 
 ## [Unreleased]
 
+## [0.15.2] - 2026-12-25
+
+### Added
+
+- `skogai doctor` warns when an installed skogai Claude Code plugin is out of date (`claude_plugins`), with the `claude plugin update` command to run. A plugin installed before 0.6.0 never updates by itself.
+
+### Fixed
+
+- skogai-events: a journal the repo ignores is written but no longer added to git, so `Stop` rows don't say `journal commit (failed)`.
+
 ## [0.15.1] - 2026-12-25
 
 ### Added
@@ -270,7 +280,8 @@ The `skogai` binary, usage spec, man page and skill are unchanged from 0.1.3. Th
 
 - First release: the `skogai` CLI scaffold with its usage spec, and the signed packslip release workflow.
 
-[Unreleased]: https://github.com/skogai/cli/compare/v0.15.1...HEAD
+[Unreleased]: https://github.com/skogai/cli/compare/v0.15.2...HEAD
+[0.15.2]: https://github.com/skogai/cli/compare/v0.15.1...v0.15.2
 [0.15.1]: https://github.com/skogai/cli/compare/v0.15.0...v0.15.1
 [0.15.0]: https://github.com/skogai/cli/compare/v0.14.0...v0.15.0
 [0.14.0]: https://github.com/skogai/cli/compare/v0.13.0...v0.14.0

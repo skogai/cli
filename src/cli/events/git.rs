@@ -68,7 +68,7 @@ pub fn write_state(root: &Path, dir: &Path) -> Result<(), SkogaiError> {
 }
 
 /// Commit only `path`, leaving the rest of the index alone. `None` when there was nothing to
-/// commit: no file, a file outside the repo, or no change.
+/// commit: no file, a file outside the repo, one the repo ignores, or no change.
 pub fn commit_journal(root: &Path, path: &Path) -> Option<&'static str> {
     const FAILED: &str = "journal commit (failed)";
     let rel = path.strip_prefix(root).ok().filter(|_| path.exists())?;
@@ -78,6 +78,10 @@ pub fn commit_journal(root: &Path, path: &Path) -> Option<&'static str> {
         args.extend([OsStr::new("--"), rel]);
         succeeds("git", root, &args)
     };
+    // `git add` refuses an ignored file. A tracked one never counts as ignored here.
+    if run(&["check-ignore", "-q"]) {
+        return None;
+    }
     if !run(&["add"]) {
         return Some(FAILED);
     }

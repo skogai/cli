@@ -16,7 +16,7 @@ Each turn leaves the working tree in a state where `git diff --cached` plus the 
 
   | Setting | Runs |
   |---|---|
-  | `journal` | `git add` and `git commit --only` of the journal (only on `Stop`; the log is never committed), skipped when it's unchanged |
+  | `journal` | `git add` and `git commit --only` of the journal (only on `Stop`; the log is never committed), skipped when it's unchanged or gitignored |
   | `stage_on_<event>` | `git add -A` |
   | `commit_on_<event>` | `wt step commit`, skipped when the tree is clean |
   | `merge_on_<event>` | `wt merge --no-remove` |
