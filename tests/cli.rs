@@ -1509,3 +1509,85 @@ fn update_dry_run_lists_steps_and_runs_nothing() {
     );
     assert!(err.contains("install\n# skogai demo install"), "{err}");
 }
+
+/// Runs git for a test, without the developer's own git config.
+#[cfg(unix)]
+fn git_in(dir: &Path, args: &[&str]) {
+    let out = Command::new("git")
+        .current_dir(dir)
+        .env("GIT_CONFIG_GLOBAL", "/dev/null")
+        .env("GIT_CONFIG_SYSTEM", "/dev/null")
+        .args(["-c", "user.name=t", "-c", "user.email=t@example.com"])
+        .args(args)
+        .output()
+        .unwrap();
+    assert!(out.status.success(), "git {args:?}: {}", stderr_str(&out));
+}
+
+/// A hub cloned from an origin whose newest commit, not pulled yet, adds the module `fresh`.
+/// Returns the stub bin folder and the hub.
+#[cfg(unix)]
+fn stale_hub(tmp: &Path) -> (PathBuf, PathBuf) {
+    use std::os::unix::fs::PermissionsExt;
+
+    let (bin, _, origin) = update_fixture(tmp);
+    git_in(&origin, &["init", "-q", "-b", "master"]);
+    git_in(&origin, &["add", "."]);
+    git_in(&origin, &["commit", "-q", "-m", "one"]);
+    git_in(tmp, &["clone", "-q", "hub", "clone"]);
+
+    let commands = origin.join("config/commands");
+    fs::create_dir_all(&commands).unwrap();
+    let fresh = commands.join("skogai-fresh");
+    fs::write(&fresh, "#!/bin/sh\necho \"fresh $*\" >> \"$LOG\"\n").unwrap();
+    fs::set_permissions(&fresh, fs::Permissions::from_mode(0o755)).unwrap();
+    fs::write(
+        commands.join("skogai-fresh.usage.kdl"),
+        "cmd fresh {\n    cmd install effect=write\n}\n",
+    )
+    .unwrap();
+    git_in(&origin, &["add", "."]);
+    git_in(&origin, &["commit", "-q", "-m", "two"]);
+    (bin, tmp.join("clone"))
+}
+
+#[cfg(unix)]
+fn update_in_hub(tmp: &Path, bin: &Path, hub: &Path) -> Output {
+    let path = format!("{}:{}", bin.display(), std::env::var("PATH").unwrap());
+    isolated_cmd(tmp, tmp)
+        .env("PATH", path)
+        .env("LOG", tmp.join("log"))
+        .env("SKOGAI", hub)
+        .env("SKOGAI_COMMANDS", hub.join("config/commands"))
+        .args(["update"])
+        .output()
+        .unwrap()
+}
+
+#[cfg(unix)]
+#[test]
+fn update_pulls_the_hub_and_installs_a_module_the_pull_added() {
+    let tmp = tempdir().unwrap();
+    let (bin, hub) = stale_hub(tmp.path());
+
+    let out = update_in_hub(tmp.path(), &bin, &hub);
+    let err = stderr_str(&out);
+    assert_eq!(out.status.code(), Some(0), "{err}");
+    assert!(err.contains("pull --ff-only --no-rebase"), "{err}");
+    let log = fs::read_to_string(tmp.path().join("log")).unwrap();
+    assert!(log.contains("fresh install"), "{log}");
+}
+
+#[cfg(unix)]
+#[test]
+fn update_stops_when_the_hub_has_diverged() {
+    let tmp = tempdir().unwrap();
+    let (bin, hub) = stale_hub(tmp.path());
+    git_in(&hub, &["commit", "-q", "--allow-empty", "-m", "local"]);
+
+    let out = update_in_hub(tmp.path(), &bin, &hub);
+    assert_ne!(out.status.code(), Some(0));
+    assert!(!hub.join("config").exists(), "nothing is merged");
+    let log = fs::read_to_string(tmp.path().join("log")).unwrap();
+    assert!(!log.contains(" install"), "no later step runs: {log}");
+}

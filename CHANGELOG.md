@@ -6,6 +6,10 @@ Entries before 0.2.0 were reconstructed from git history.
 
 ## [Unreleased]
 
+### Added
+
+- `skogai update` pulls the hub (`git pull --ff-only`) after updating skogai, when its branch has an upstream, and looks for submodules and modules only after that. A module pushed from one machine now installs on the others in one run. A hub that has diverged stops the update; nothing is merged or rebased.
+
 ## [0.15.2] - 2026-12-25
 
 ### Added

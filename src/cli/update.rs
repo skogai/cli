@@ -30,6 +30,9 @@ pub struct UpdateArgs {
 enum Step {
     /// `mise use -g` for skogai, past mise's cached version list and its 24h release-age hold.
     SelfUpdate(String),
+    /// `git pull --ff-only` in the hub, so new modules and config arrive. Never merges or rebases:
+    /// a hub that has diverged stops the update with git's own message.
+    PullHub(PathBuf),
     /// `git submodule update --init` for the hub's submodules that are not checked out yet.
     /// Checked-out ones are left alone, so a submodule on a branch ahead of the hub stays there.
     InitSubmodules(PathBuf, Vec<String>),
@@ -45,6 +48,9 @@ impl Step {
             Self::SelfUpdate(release) => format!(
                 "MISE_FETCH_REMOTE_VERSIONS_CACHE=0 mise use --global --minimum-release-age 0s {TOOL}@{release}"
             ),
+            Self::PullHub(hub) => {
+                format!("git -C {} pull --ff-only --no-rebase", hub.display())
+            }
             Self::InitSubmodules(hub, paths) => format!(
                 "git -C {} submodule update --init -- {}",
                 hub.display(),
@@ -67,6 +73,12 @@ impl Step {
                     &format!("{TOOL}@{release}"),
                 ]);
                 status(cmd, "mise")
+            }
+            Self::PullHub(hub) => {
+                let mut cmd = Command::new("git");
+                cmd.current_dir(hub)
+                    .args(["pull", "--ff-only", "--no-rebase"]);
+                status(cmd, "git")
             }
             Self::InitSubmodules(hub, paths) => {
                 let mut cmd = Command::new("git");
@@ -97,6 +109,16 @@ fn status(mut cmd: Command, program: &str) -> Result<u8, SkogaiError> {
         }
     })?;
     Ok(process_exit_code(&status))
+}
+
+/// Whether the hub's checked-out branch has an upstream to pull from. A detached head, a branch
+/// that was never pushed and a plain folder have none.
+fn has_upstream(hub: &Path) -> bool {
+    Command::new("git")
+        .current_dir(hub)
+        .args(["rev-parse", "--verify", "--quiet", "@{upstream}"])
+        .output()
+        .is_ok_and(|out| out.status.success())
 }
 
 /// Hub submodules that `git submodule status` marks `-` (not initialized).
@@ -130,8 +152,21 @@ fn installable_externals(ctx: &SkogaiContext) -> Vec<String> {
         .collect()
 }
 
-fn plan(args: &UpdateArgs, ctx: &SkogaiContext) -> Vec<Step> {
+/// The steps that decide what the rest of the update sees: skogai itself, then the hub checkout.
+fn plan_sources(args: &UpdateArgs, ctx: &SkogaiContext) -> Vec<Step> {
     let mut steps = vec![Step::SelfUpdate(args.release.clone())];
+    if let Some(hub) = ctx.hub_dir.as_ref().filter(|hub| hub.exists)
+        && has_upstream(&hub.path)
+    {
+        steps.push(Step::PullHub(hub.path.clone()));
+    }
+    steps
+}
+
+/// The steps read from the hub checkout. Plan them after the pull, which can add submodules
+/// and modules.
+fn plan_installs(ctx: &SkogaiContext) -> Vec<Step> {
+    let mut steps = Vec::new();
     if let Some(hub) = ctx.hub_dir.as_ref().filter(|hub| hub.exists) {
         let missing = uninitialized_submodules(&hub.path);
         if !missing.is_empty() {
@@ -149,15 +184,27 @@ fn plan(args: &UpdateArgs, ctx: &SkogaiContext) -> Vec<Step> {
 
 /// Runs every step in order and stops at the first that fails, passing its exit code through.
 pub fn run(args: &UpdateArgs, ctx: &SkogaiContext) -> Result<ExitStatus, SkogaiError> {
-    for step in plan(args, ctx) {
+    let code = run_steps(&plan_sources(args, ctx), args.dry_run, ctx)?;
+    if code != 0 {
+        return Ok(ExitStatus::External(code));
+    }
+    match run_steps(&plan_installs(ctx), args.dry_run, ctx)? {
+        0 => Ok(ExitStatus::Ok),
+        code => Ok(ExitStatus::External(code)),
+    }
+}
+
+/// Runs steps in order and returns the first exit code that isn't 0. A dry run only prints them.
+fn run_steps(steps: &[Step], dry_run: bool, ctx: &SkogaiContext) -> Result<u8, SkogaiError> {
+    for step in steps {
         eprintln!("# {}", step.label());
-        if args.dry_run {
+        if dry_run {
             continue;
         }
         let code = step.run(ctx)?;
         if code != 0 {
-            return Ok(ExitStatus::External(code));
+            return Ok(code);
         }
     }
-    Ok(ExitStatus::Ok)
+    Ok(0)
 }

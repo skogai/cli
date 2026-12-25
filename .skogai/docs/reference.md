@@ -1174,7 +1174,7 @@ skogai module kdl --write mail
 
 Update skogai, the hub and every module that installs something
 
-In order, stopping at the first step that fails: `mise use --global` for skogai past mise's version cache and release-age hold; `git submodule update --init` for the hub's submodules not checked out yet; `mise install` in the hub; then `skogai <name> install` for every external command whose spec has an `install` verb. Without mise, run `scripts/install.sh` again instead.
+In order, stopping at the first step that fails: `mise use --global` for skogai past mise's version cache and release-age hold; `git pull --ff-only` in the hub when its branch has an upstream; `git submodule update --init` for the hub's submodules not checked out yet; `mise install` in the hub; then `skogai <name> install` for every external command whose spec has an `install` verb. Without mise, run `scripts/install.sh` again instead.
 
 ### Arguments
 - **``** — The skogai version to install and pin in mise's global config
