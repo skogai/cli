@@ -390,17 +390,17 @@ fn annotate_commands(root: &mut SpecCommand) {
 
     let new = command(root, &["module", "new"]);
     new.effect = Some(SpecCommandEffect::Write);
-    new.outputs = vec![text_output("The path of the new folder or script")];
+    new.outputs = vec![text_output("The path of the new script")];
     new.exit_codes = vec![
-        SpecExitCode::new(1, "No module runner and template found, or argc is missing"),
+        SpecExitCode::new(1, "argc is missing"),
         SpecExitCode::new(2, "Bad or reserved name, or it already exists"),
         SpecExitCode::new(4, "Could not write the module"),
     ];
     new.examples = vec![
-        example("skogai module new backup", "Start a folder of verbs", ""),
+        example("skogai module new notes", "Start a module in the hub", ""),
         example(
-            "skogai module new --argc notes",
-            "Start a command with options and completion",
+            "skogai module new --dir .skogai/commands notes",
+            "Start one that belongs to this repo",
             "",
         ),
     ];

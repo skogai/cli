@@ -44,7 +44,7 @@
 ## Release Continuity (Sigstore)
 
 - **Do not rename `.github/workflows/release.yml`.** Mise's `packslip:` backend pins the Sigstore OIDC workflow identity; renaming breaks upgrades for installed hubs until pins are migrated.
-- Man pages and agent skills are shipped as packslip resources (`skogai.1` asset + `skills/skogai` repo skill). Mise only installs static man pages, not `exec:` or `cli-spec`-derived ones.
+- Man pages and agent skills are shipped as packslip resources (`skogai.1` asset, `skills/skogai` and `skills/skogai-modules` repo skills). Mise only installs static man pages, not `exec:` or `cli-spec`-derived ones.
 
 ## Knowledge Base
 

@@ -21,7 +21,7 @@ CI runs `scripts/spec-diff.sh`, which compares the built spec with the latest re
 
 ## Packslip resources
 
-`cli-spec/usage=asset:skogai.usage.kdl`, `man=asset:skogai.1`, `skill/skogai=repo:skills/skogai`. mise installs only static man pages, so the man page must be an asset, not `exec:`. `mise skills sync` links the skill at the matching version.
+`cli-spec/usage=asset:skogai.usage.kdl`, `man=asset:skogai.1`, `skill/skogai=repo:skills/skogai`, `skill/skogai-modules=repo:skills/skogai-modules`. mise installs only static man pages, so the man page must be an asset, not `exec:`. `mise skills sync` links the skills at the matching version.
 
 ## Installing without mise
 

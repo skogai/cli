@@ -57,7 +57,7 @@ All commands support `--json` (`SKOGAI_JSON`), `-q/--quiet`, `-v/--verbose`, and
 | `skogai events publish [FLAGS]` | write | Summarize a session into the run log, with a reference to its detailed rows |
 | `skogai events expand <RUN>` | read | Print the detailed rows a published run refers to |
 | `skogai plugin path <PLUGIN>` | read | Print the directory of a Claude Code plugin that ships with this skogai |
-| `skogai module new [--argc] [--dir <DIR>] <NAME>` | write | Make a module: a folder of verbs, or with --argc one argc script |
+| `skogai module new [--dir <DIR>] <NAME>` | write | Make a module: an argc script with its usage sidecar |
 | `skogai module check [--strict] [MODULE]…` | read | Check argc modules against what a skogai module has to be |
 | `skogai module kdl [--all] [--write] [MODULE]…` | write | Print the usage spec (KDL) of argc modules, translated from their tags |
 | `skogai update [--dry-run] [VERSION]` | write | Update skogai, the hub and every module that installs something |

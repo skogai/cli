@@ -180,12 +180,13 @@ fn check_finds_what_argc_accepts_silently() {
         ("warn", "show: no @meta effect"),
         ("warn", "no-such-tool is not on PATH"),
         ("warn", "a rejected command line exits 1"),
+        ("warn", "without a command it prints help and exits 0"),
         ("warn", "no usage sidecar"),
     ] {
         let hit = |(l, m): &(String, String)| l == level && m.contains(message);
         assert!(found.iter().any(hit), "no {level} {message} in {found:#?}");
     }
-    assert_eq!(found.len(), 9, "{found:#?}");
+    assert_eq!(found.len(), 10, "{found:#?}");
 }
 
 #[test]
@@ -209,6 +210,8 @@ fn wrong_modules_are_usage_errors() {
         &["module", "check", "plain"],
         &["module", "new", "Bad_Name"],
         &["module", "new", "doctor"],
+        &["module", "new", "--dir", "commands", "notes"],
+        // From before 0.17, still accepted.
         &["module", "new", "--argc", "--dir", "commands", "notes"],
     ] {
         let out = fx.run(args);
@@ -225,54 +228,9 @@ fn wrong_modules_are_usage_errors() {
 }
 
 #[test]
-fn new_folder_copies_the_template_and_links_the_runner() {
+fn new_writes_an_executable_script_with_its_sidecar() {
     let fx = Fixture::new();
-    // Without a runner there is nothing to link to.
-    let out = fx.run(&["module", "new", "fresh"]);
-    assert_eq!(out.status.code(), Some(1));
-    assert!(stderr(&out).contains("--argc"));
-
-    write_script(&fx.commands.join("module"), "#!/bin/sh\necho \"$0\"\n");
-    let template = fx.commands.join("module.template");
-    write_script(
-        &template.join("health.d/example"),
-        "#!/bin/sh\necho {{name}}\n",
-    );
-    fs::write(template.join("README.md"), "# {{name}}\n").unwrap();
-
-    let out = fx.run(&["module", "new", "fresh"]);
-    let folder = fx.commands.join("fresh");
-    assert_eq!(stdout(&out).trim(), folder.display().to_string());
-    let part = folder.join("health.d/example");
-    assert!(fs::read_to_string(&part).unwrap().contains("echo fresh"));
-    assert_eq!(
-        fs::metadata(&part).unwrap().permissions().mode() & 0o111,
-        0o111
-    );
-    let link = fs::read_link(fx.commands.join("skogai-fresh")).unwrap();
-    assert_eq!(link, Path::new("module"));
-    let again = fx.run(&["module", "new", "fresh"]);
-    assert_eq!(again.status.code(), Some(2));
-
-    // A folder dropped in elsewhere is kept, filled in, and linked by absolute path.
-    let elsewhere = fx.path("elsewhere");
-    write_script(
-        &elsewhere.join("mine/hello"),
-        "#!/bin/sh\necho hi {{name}}\n",
-    );
-    let out = fx.run(&["module", "new", "mine", "--dir", "elsewhere"]);
-    assert_eq!(out.status.code(), Some(0), "{}", stderr(&out));
-    let hello = fs::read_to_string(elsewhere.join("mine/hello")).unwrap();
-    assert!(hello.contains("echo hi mine"));
-    assert!(!elsewhere.join("mine/health.d").exists());
-    let link = fs::read_link(elsewhere.join("skogai-mine")).unwrap();
-    assert!(link.is_absolute() && link.ends_with("commands/module"));
-}
-
-#[test]
-fn new_argc_writes_an_executable_script_with_its_sidecar() {
-    let fx = Fixture::new();
-    let out = fx.run(&["module", "new", "--argc", "todo"]);
+    let out = fx.run(&["module", "new", "todo"]);
     assert_eq!(out.status.code(), Some(0), "{}", stderr(&out));
     let script = PathBuf::from(stdout(&out).trim());
     assert_eq!(script, fx.path(".config/skogai/commands/skogai-todo"));
