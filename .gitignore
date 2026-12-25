@@ -7,8 +7,3 @@
 
 # graft's local graph cache — regenerable, not committed (run `graft build`).
 /graft/
-
-# argc-completions-generate: tools install.sh downloads, and compile scratch space.
-# Its output goes to ~/.local/src/argc-completions, not here.
-/bin/
-/cache/

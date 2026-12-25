@@ -6,6 +6,12 @@ Entries before 0.2.0 were reconstructed from git history.
 
 ## [Unreleased]
 
+## [0.15.5] - 2026-12-25
+
+### Removed
+
+- The root `install.sh`, `utils/`, `bridges/` and `scripts/init-shell.sh`, added in 0.15.1 for the `argc-completions-generate` skill. The skill uses the ones in the `skogai/argc-completions` checkout. `scripts/install.sh`, which installs `skogai`, stays.
+
 ## [0.15.4] - 2026-12-25
 
 ### Changed
@@ -292,7 +298,8 @@ The `skogai` binary, usage spec, man page and skill are unchanged from 0.1.3. Th
 
 - First release: the `skogai` CLI scaffold with its usage spec, and the signed packslip release workflow.
 
-[Unreleased]: https://github.com/skogai/cli/compare/v0.15.4...HEAD
+[Unreleased]: https://github.com/skogai/cli/compare/v0.15.5...HEAD
+[0.15.5]: https://github.com/skogai/cli/compare/v0.15.4...v0.15.5
 [0.15.4]: https://github.com/skogai/cli/compare/v0.15.3...v0.15.4
 [0.15.3]: https://github.com/skogai/cli/compare/v0.15.2...v0.15.3
 [0.15.2]: https://github.com/skogai/cli/compare/v0.15.1...v0.15.2
