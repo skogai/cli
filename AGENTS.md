@@ -20,6 +20,11 @@
 - `plugins/<name>/` holds Claude Code plugins that ship with the CLI; `.claude-plugin/marketplace.json` at the root makes the repo their marketplace (`/plugin marketplace add skogai/cli`). Each plugin has its own `CLAUDE.md` and tests; CI runs them.
 - A plugin change still bumps `Cargo.toml` (every change is a release) and its own `plugin.json` `version`. The marketplace entry runs `skogai plugin path <name>`, so installed copies update when `skogai` does; release archives carry `plugins/` beside the binary.
 
+## Vendored: argc-completions
+
+- `skills/argc-completions-generate/`, root `install.sh`, `utils/`, `bridges/` and `scripts/init-shell.sh` are unmodified copies from `sigoden/argc-completions` (MIT, `LICENSES/argc-completions.txt`; at `f140bf8`). The skill resolves them from the repo root, so keep the paths; copy them again to update, don't edit them.
+- Root `install.sh` sets up that skill's tools and can edit a shell rc. It does not install `skogai`; `scripts/install.sh` does.
+
 ## CLI & Exit Code Contract
 
 - Global flags: `--json` (`SKOGAI_JSON`), `-q/--quiet`, `-v/--verbose`, `--color <auto|always|never>`.

@@ -65,7 +65,7 @@ impl Fix {
     fn label(&self) -> String {
         match self {
             Self::MiseConfigEnv(file) => format!(
-                "set {}={} in {}; log out and back in to use it",
+                "set {}={} in {}; log out and back in, then run `skogai doctor --fix` again to fix what depends on it",
                 mise::ENV_KEY,
                 mise::HUB_CONFIG_REL,
                 file.display()
@@ -250,6 +250,8 @@ mod tests {
             fix_all(&checks, None, &env, &Tools::default(), dry)[0].status
         };
         let ours = dir.join(mise::ENV_FILE);
+        let label = Fix::MiseConfigEnv(ours.clone()).label();
+        assert!(label.contains("run `skogai doctor --fix` again"), "{label}");
 
         assert_eq!(run(true), FixStatus::Planned);
         assert!(!dir.exists(), "a dry run writes nothing");

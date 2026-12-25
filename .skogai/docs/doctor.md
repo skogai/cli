@@ -44,7 +44,7 @@ Facts that are not obvious from the code:
 
 | Check | Fix |
 | --- | --- |
-| `mise_config_env` | sets the variable in `environment.d/50-skogai-mise.conf`, keeping other lines. The check stays a fail until the next login. `manual` when only that login is missing, or when another file sets a different value |
+| `mise_config_env` | sets the variable in `environment.d/50-skogai-mise.conf`, keeping other lines. The check stays a fail until the next login, and `mise_tools` is skipped until then, so the entry says to run `--fix` again after it. `manual` when only that login is missing, or when another file sets a different value |
 | `mise_tools` | `mise install` in the hub |
 | `submodules` | `git submodule update --init` for the ones not checked out; never moves a checked-out one |
 | `fnox_age_key` with a loose mode | `chmod 600`; never creates or copies a key |
