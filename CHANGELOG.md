@@ -6,6 +6,8 @@ Entries before 0.2.0 were reconstructed from git history.
 
 ## [Unreleased]
 
+## [0.16.2] - 2026-12-25
+
 ### Fixed
 
 - `skogai help <name>` and `skogai usage --all` failed when an extension's spec has a `mount` of its own. They now run it and show what it mounts.
@@ -318,7 +320,8 @@ The `skogai` binary, usage spec, man page and skill are unchanged from 0.1.3. Th
 
 - First release: the `skogai` CLI scaffold with its usage spec, and the signed packslip release workflow.
 
-[Unreleased]: https://github.com/skogai/cli/compare/v0.16.1...HEAD
+[Unreleased]: https://github.com/skogai/cli/compare/v0.16.2...HEAD
+[0.16.2]: https://github.com/skogai/cli/compare/v0.16.1...v0.16.2
 [0.16.1]: https://github.com/skogai/cli/compare/v0.16.0...v0.16.1
 [0.16.0]: https://github.com/skogai/cli/compare/v0.15.5...v0.16.0
 [0.15.5]: https://github.com/skogai/cli/compare/v0.15.4...v0.15.5
