@@ -49,7 +49,7 @@ All commands support `--json` (`SKOGAI_JSON`), `-q/--quiet`, `-v/--verbose`, and
 | --- | --- | --- |
 | `skogai usage [--all]` | read | Print the usage spec (KDL) for this CLI |
 | `skogai env` | read | Print the active agent, the repo, and resolved SkogAI paths and settings |
-| `skogai doctor [--strict]` | read | Check SkogAI paths, tools, the hub's mise, submodules, secrets, shell, plugins, agent and extensions |
+| `skogai doctor [FLAGS]` | write | Check SkogAI paths, tools, the hub's mise, submodules, secrets, shell, plugins, agent and extensions |
 | `skogai commands [--usage]` | read | List built-in and discovered external skogai-* commands |
 | `skogai log runs [FLAGS]` | read | One compact JSON object per run in first-seen order |
 | `skogai log show <RUN>` | read | Print the raw JSONL events of one run (by full ID or unique prefix) |

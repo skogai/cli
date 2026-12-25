@@ -36,7 +36,7 @@ fn check(path: &str, want: &str) {
 fn rows(cmd: &SpecCommand, out: &mut String) {
     for sub in cmd.subcommands.values().filter(|c| !c.hide) {
         if sub.subcommands.is_empty() {
-            let effect = sub.effect.map_or("unknown", |e| e.as_str());
+            let effect = sub.max_effect().map_or("unknown", |e| e.as_str());
             let help = sub.help.as_deref().unwrap_or_default().replace('|', "\\|");
             out.push_str(&format!("| `skogai {}` | {effect} | {help} |\n", sub.usage));
         }

@@ -38,6 +38,21 @@ Facts that are not obvious from the code:
 - `hub_dir` is required only when it came from `$SKOGAI`, because a wrong explicit setting is an error and a missing default is not.
 - mise and fnox commands can't run in the cloud container (mise.run is blocked), so changes to them are tested with fake `mise` scripts in `tests/cli.rs`.
 
+## `--fix`
+
+`src/cli/doctor/fix.rs` plans one entry per check that is not `ok` (skipped ones are left out, their cause has its own entry), applies them in check order, then builds the report again. Statuses: `fixed`, `planned` (`--dry-run`), `manual`, `failed` (exit `4`).
+
+| Check | Fix |
+| --- | --- |
+| `mise_config_env` | sets the variable in `environment.d/50-skogai-mise.conf`, keeping other lines. The check stays a fail until the next login. `manual` when only that login is missing, or when another file sets a different value |
+| `mise_tools` | `mise install` in the hub |
+| `submodules` | `git submodule update --init` for the ones not checked out; never moves a checked-out one |
+| `fnox_age_key` with a loose mode | `chmod 600`; never creates or copies a key |
+
+- Everything else is `manual` and repeats the check's detail. Missing SkogAI dirs are `ok`, so nothing creates them.
+- The programs a fix runs write to stderr; stdout is the report.
+- In the spec, `doctor` has `effect=read` and the `--fix` flag raises it to `write`, so `skogai commands` lists it as `write`.
+
 ## Adding a check
 
 Put the group in its own `src/cli/doctor/<group>.rs` with a `checks(…) -> Vec<CheckItem>` that returns nothing when its precondition is absent, and pure `evaluate_*` functions over captured stdout for the unit tests. Wire it into `build_report` in [`src/cli/doctor.rs`](../../src/cli/doctor.rs), and update the long help of `Doctor` in `src/cli/mod.rs`, then `mise run docs`.

@@ -231,7 +231,7 @@ skogai env --json
 
 ## `skogai doctor`
 
-- **Usage:** `skogai doctor [--strict]`
+- **Usage:** `skogai doctor [FLAGS]`
 - **Effect:** read-only
 - **Source code:** [`src/cli/doctor.rs`](https://github.com/skogai/cli/blob/master/src/cli/doctor.rs)
 
@@ -241,12 +241,18 @@ Looks at the SkogAI directories and the run log; the tools git, mise, usage and 
 
 The verdict is data, so a failed check still exits 0 unless --strict is given.
 
+--fix makes the simple repairs and then checks again: it makes the fnox age key private, sets `MISE_DEFAULT_CONFIG_FILENAME` for the next login, checks out missing submodules and installs missing hub tools. Anything else is listed as `manual`, with what to do. Without --fix, doctor changes nothing.
+
 ### Flags
 - **`--strict`** — Exit with code 3 if any required check fails
+- **`--fix`** — Repair what can be repaired safely, then check again
+
+  **Effect:** modifies state
+- **`--dry-run`** — Show what --fix would do without doing it
 
 ### Output Formats
 
-- **`text`** (default) — The verdict, then one line per check
+- **`text`** (default) — The verdict, then one line per check, then with --fix one line per fix
 
   **Framing:** `text`
 - **`json`** — The verdict, every check and the discovered extensions
@@ -279,6 +285,16 @@ The verdict is data, so a failed check still exits 0 unless --strict is given.
         "type": "array",
         "items": {
           "$ref": "#/$defs/DiscoveredExternal"
+        }
+      },
+      "fixes": {
+        "description": "With --fix: one entry per check that was not ok. The checks above ran after the fixes.",
+        "type": [
+          "array",
+          "null"
+        ],
+        "items": {
+          "$ref": "#/$defs/FixItem"
         }
       }
     },
@@ -359,6 +375,50 @@ The verdict is data, so a failed check still exits 0 unless --strict is given.
           "commands_dir",
           "path"
         ]
+      },
+      "FixItem": {
+        "type": "object",
+        "properties": {
+          "check": {
+            "description": "The check this belongs to.",
+            "type": "string"
+          },
+          "status": {
+            "$ref": "#/$defs/FixStatus"
+          },
+          "detail": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "check",
+          "status",
+          "detail"
+        ]
+      },
+      "FixStatus": {
+        "oneOf": [
+          {
+            "description": "The repair was made.",
+            "type": "string",
+            "const": "fixed"
+          },
+          {
+            "description": "`--dry-run`: the repair that would be made.",
+            "type": "string",
+            "const": "planned"
+          },
+          {
+            "description": "Needs a person; the detail says what to do.",
+            "type": "string",
+            "const": "manual"
+          },
+          {
+            "description": "The repair was tried and did not work.",
+            "type": "string",
+            "const": "failed"
+          }
+        ]
       }
     }
   }
@@ -374,7 +434,7 @@ The verdict is data, so a failed check still exits 0 unless --strict is given.
 | `1` | Runtime or tool error |
 | `2` | Usage error, bad arguments, or unknown command |
 | `3` | A required check failed and --strict was given |
-| `4` | Filesystem IO or atomic apply failure |
+| `4` | A fix was tried and failed |
 
 ### Examples
 
@@ -384,6 +444,14 @@ Exits 3 when a required check fails
 
 ```sh
 skogai doctor --strict
+```
+
+**See what --fix would change**
+
+Leave out --dry-run to make the repairs
+
+```sh
+skogai doctor --fix --dry-run
 ```
 
 ## `skogai commands`

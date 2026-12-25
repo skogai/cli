@@ -36,23 +36,9 @@ From FEATURES.md, "Known issues" and "2.0 candidates". These fixes are needed be
 - [ ] Pass `--json`, `-q`, `-v` and `--color` to externals as `SKOGAI_JSON=1` etc. (issue 2). Every external below depends on it.
 - [ ] Print errors as structured JSON on stderr when `--json` is set (issue 3).
 
-## Next: `skogai doctor --fix`
+## Done: `skogai doctor --fix`
 
-Owner, 2026-12-11: after milestone 0, the next step is `doctor --fix`, so `skogai` can install and manage its own hub (DECISIONS.md, "Built-ins may write; `doctor --fix` is next"). It is the first built-in that writes, and it is pulled ahead of milestones 1 and 2. The hub's `DECISIONS.md` roadmap order hasn't been updated for this yet.
-
-A first pass, check by check, from `.skogai/docs/doctor.md`. None of these fixes has been designed or built:
-
-| Check | Fix | Notes |
-|---|---|---|
-| `local_dir`, `config_dir`, `state_dir` | create the dir | Safe and idempotent |
-| `mise_config_env` | write `~/.config/environment.d/50-skogai-mise.conf` through `fs::atomic_write` | Takes effect after a re-login, so the result is "fixed, re-login needed" |
-| `mise_tools` | `mise install` in the hub | |
-| `submodules` | `git submodule update --init` for submodules that aren't initialised | Never moves a submodule that has local commits or changes |
-| `fnox_age_key` wrong mode | `chmod 600` | Never creates or copies a key |
-| `skogai_completions` | write the completion file for the user's shell | The path depends on the shell, so it needs a decision |
-| `mise_activated`, `fnox_secrets`, `hub_dir`, `git` | no fix; prints the manual step | A child process can't activate the parent shell or create secrets |
-
-Contract: every fix is idempotent, the report shows `fixed`, `unchanged` or `manual` for each check, `--dry-run` lists the fixes without making them, and a failed fix exits `4`.
+Built in 0.15.0; what it fixes is in `.skogai/docs/doctor.md`. Left out of the first pass: creating the SkogAI dirs (a missing one is `ok`) and writing the completion file, whose path depends on the shell and still needs a decision.
 
 ## Milestone 1: agent mail (hub milestone "Agent mail in the skogai CLI")
 
@@ -93,7 +79,7 @@ Decided in DECISIONS.md (2026-12-11, "Write commands write when run"): normal co
 | `skogai tasks run <name>` | external | write | idea | hub `AGENTS.md:16` (`mise run --tag agent`) |
 | `skogai sync`: submodules initialised and on their tracked branch | external | write | idea; its check exists in `doctor` (`src/cli/doctor/submodules.rs`) | hub `DECISIONS.md:21` |
 | `skogai bump <submodule>`: move a gitlink and commit "Bump <name> to <sha>" | external | write | idea; done by hand today (hub log: "Bump cli submodule to 4637a74") | hub `DECISIONS.md:21` |
-| `skogai doctor --fix` | built-in, write mode | write | idea | FEATURES.md line 71 |
+| `skogai doctor --fix` | built-in, write mode | write | done, 0.15.0 | FEATURES.md line 71 |
 | `skogai config get\|set\|unset\|list\|env\|files` | Rust, shape open | read/write | prototype in bash, to be rebuilt in Rust (DECISIONS.md 2026-12-11): `v0.0.1` tagged, the mise-backed 0.0.2 on master | skogai2-cli `AGENTS.md:107-120`, `docs/config.md`; runner `modules/core/argc.sh:25-119`; monorepo proposal U1 (`03-unified-proposal.md:39`) |
 | `skogai check [<dot>]`: type-check a `.skogai` dir | external | read | spec'd; runs today as `mise run dash:check` | dash `type/tool/skogai.md:19-28`; runner `TODO.md:19` |
 | `skogai resolve [<dot>]`: the resolved layers, with the layer each value came from | external | read | spec'd | dash `type/tool/skogai.md:30-32` |

@@ -213,19 +213,30 @@ fn annotate_commands(root: &mut SpecCommand) {
 
     let doctor = command(root, &["doctor"]);
     doctor.effect = Some(SpecCommandEffect::Read);
+    // Plain `doctor` only reads, so the flag that writes raises the effect.
+    let fix = doctor.flags.iter_mut().find(|flag| flag.name == "fix");
+    fix.expect("doctor has --fix").effect = Some(SpecCommandEffect::Write);
     doctor.outputs = vec![
-        text_output("The verdict, then one line per check"),
+        text_output("The verdict, then one line per check, then with --fix one line per fix"),
         json_output::<DoctorReport>("The verdict, every check and the discovered extensions"),
     ];
     doctor.exit_codes = vec![
         SpecExitCode::new(0, "The checks ran; read the verdict on stdout"),
         SpecExitCode::new(3, "A required check failed and --strict was given"),
+        SpecExitCode::new(4, "A fix was tried and failed"),
     ];
-    doctor.examples = vec![example(
-        "skogai doctor --strict",
-        "Gate a script on a healthy setup",
-        "Exits 3 when a required check fails",
-    )];
+    doctor.examples = vec![
+        example(
+            "skogai doctor --strict",
+            "Gate a script on a healthy setup",
+            "Exits 3 when a required check fails",
+        ),
+        example(
+            "skogai doctor --fix --dry-run",
+            "See what --fix would change",
+            "Leave out --dry-run to make the repairs",
+        ),
+    ];
 
     let commands = command(root, &["commands"]);
     commands.effect = Some(SpecCommandEffect::Read);

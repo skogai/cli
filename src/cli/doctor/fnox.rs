@@ -129,6 +129,11 @@ fn check_age_key(key: Option<&Path>) -> CheckItem {
     )
 }
 
+/// Whether the key is a file that group or others have access to.
+pub(super) fn is_loose(key: &Path) -> bool {
+    fs::metadata(key).is_ok_and(|meta| meta.is_file() && loose_mode(&meta).is_some())
+}
+
 /// The permission bits, when group or others have any access.
 #[cfg(unix)]
 fn loose_mode(meta: &fs::Metadata) -> Option<u32> {

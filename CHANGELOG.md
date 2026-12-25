@@ -6,6 +6,14 @@ Entries before 0.2.0 were reconstructed from git history.
 
 ## [Unreleased]
 
+### Added
+
+- `skogai doctor --fix` makes the simple repairs and checks again: a private fnox age key, `MISE_DEFAULT_CONFIG_FILENAME` for the next login, missing submodules and missing hub tools. Everything else is listed as `manual` with what to do. `--dry-run` shows the repairs without making them, and a failed one exits 4.
+
+### Changed
+
+- `skogai doctor` says to log in again when the mise variable is already saved, instead of asking for it to be added.
+
 ## [0.14.0] - 2026-12-24
 
 ### Added

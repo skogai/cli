@@ -13,7 +13,9 @@ use super::{CheckItem, CheckStatus};
 
 /// Hub config path relative to the hub root; also the value `MISE_DEFAULT_CONFIG_FILENAME` must hold.
 pub const HUB_CONFIG_REL: &str = crate::context::HUB_MARKER;
-const ENV_KEY: &str = "MISE_DEFAULT_CONFIG_FILENAME";
+pub(super) const ENV_KEY: &str = "MISE_DEFAULT_CONFIG_FILENAME";
+/// The `environment.d` file the hub's setup puts `ENV_KEY` in.
+pub(super) const ENV_FILE: &str = "50-skogai-mise.conf";
 const CATEGORY: &str = "mise";
 /// The hub's `[tools]` entry for skogai itself.
 pub const SKOGAI_TOOL: &str = "packslip:github.com/skogai/cli";
@@ -234,9 +236,19 @@ fn run_mise(mise: &Path, args: &[&str], cwd: &Path) -> Result<String, String> {
 
 fn check_env(env: &MiseEnv) -> CheckItem {
     const NAME: &str = "mise_config_env";
-    let fix = format!(
-        "put {ENV_KEY}={HUB_CONFIG_REL} in ~/.config/environment.d/50-skogai-mise.conf and log in again"
-    );
+    let saved = env.environment_d.as_deref().and_then(environment_d_value);
+    let fix = match &saved {
+        Some((file, value)) if value == HUB_CONFIG_REL => {
+            format!("{} sets it, so log out and back in", file.display())
+        }
+        Some((file, value)) => format!(
+            "{} sets it to {value}; change that to {HUB_CONFIG_REL} and log in again",
+            file.display()
+        ),
+        None => format!(
+            "put {ENV_KEY}={HUB_CONFIG_REL} in ~/.config/environment.d/{ENV_FILE} and log in again"
+        ),
+    };
     match env.default_config_filename.as_deref() {
         None => item(
             NAME,
@@ -254,7 +266,7 @@ fn check_env(env: &MiseEnv) -> CheckItem {
             ),
         ),
         Some(_) => match env.environment_d.as_deref() {
-            Some(dir) if !environment_d_sets(dir) => item(
+            Some(dir) if saved.is_none() => item(
                 NAME,
                 true,
                 CheckStatus::Warn,
@@ -273,21 +285,30 @@ fn check_env(env: &MiseEnv) -> CheckItem {
     }
 }
 
-/// Whether any `*.conf` in a systemd `environment.d` dir assigns the variable.
-fn environment_d_sets(dir: &Path) -> bool {
-    let Ok(entries) = fs::read_dir(dir) else {
-        return false;
-    };
-    entries
+/// The file and value that win for the variable in a systemd `environment.d` dir: files are
+/// read in name order and the last assignment counts.
+pub(super) fn environment_d_value(dir: &Path) -> Option<(PathBuf, String)> {
+    let mut files: Vec<PathBuf> = fs::read_dir(dir)
+        .ok()?
         .filter_map(Result::ok)
         .map(|e| e.path())
         .filter(|p| p.extension().is_some_and(|ext| ext == "conf"))
-        .filter_map(|p| fs::read_to_string(p).ok())
-        .any(|text| {
-            text.lines()
-                .map(str::trim_start)
-                .any(|l| l.starts_with(&format!("{ENV_KEY}=")))
-        })
+        .collect();
+    files.sort();
+    let mut found = None;
+    for file in files {
+        let Ok(text) = fs::read_to_string(&file) else {
+            continue;
+        };
+        let value = text.lines().rev().find_map(|line| {
+            let value = line.trim().strip_prefix(ENV_KEY)?.strip_prefix('=')?;
+            Some(value.trim_matches(['"', '\'']).to_string())
+        });
+        if let Some(value) = value {
+            found = Some((file, value));
+        }
+    }
+    found
 }
 
 fn same_path(a: &Path, b: &Path) -> bool {

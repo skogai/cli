@@ -858,7 +858,9 @@ fn shipped_extension_specs_are_valid() {
     assert_eq!(entry("hello")["spec"], "script");
     assert_eq!(entry("demo")["spec"], "sidecar");
     assert_eq!(entry("greet")["effect"], "read");
-    assert_eq!(entry("doctor")["effect"], "read");
+    // Plain `doctor` reads; `--fix` raises the worst it can do.
+    assert_eq!(entry("doctor")["effect"], "write");
+    assert_eq!(entry("env")["effect"], "read");
     assert_eq!(entry("events")["effect"], "write");
     // Unknown is left out, never reported as safe.
     assert!(entry("hello").get("effect").is_none());
@@ -1117,6 +1119,39 @@ esac
     assert_eq!(code, Some(3));
     assert_eq!(status_of(&report, "fnox_age_key"), "fail");
     assert_eq!(status_of(&report, "fnox_secrets"), "warn");
+
+    // --fix makes the key private and checks again, which unblocks fnox_secrets.
+    let fix = |vars: &[(&str, &str)]| -> (Option<i32>, Value) {
+        let mut cmd = isolated_cmd(&hub, &home);
+        cmd.env("SKOGAI", &hub)
+            .env("PATH", &path)
+            .env("MISE_DEFAULT_CONFIG_FILENAME", ".skogai/config/mise.toml")
+            .env("FAKE_MISE_VERSION", "2026.10.4")
+            .env("FAKE_MISE_LOADED", "1")
+            .env("FAKE_MISE_INSTALLED", "true")
+            .env("FAKE_MISE_SECRETS_EXIT", "0")
+            .env("MISE_SHELL", "zsh")
+            .envs(vars.iter().copied());
+        let out = cmd.args(["--json", "doctor", "--fix"]).output().unwrap();
+        assert!(!stdout_str(&out).contains("leaked-secret-value"));
+        assert!(!stderr_str(&out).contains("leaked-secret-value"));
+        let report = serde_json::from_str(&stdout_str(&out)).unwrap();
+        (out.status.code(), report)
+    };
+    let (code, report) = fix(&[]);
+    assert_eq!(code, Some(0), "{report}");
+    assert_eq!(report["fixes"][0]["check"], "fnox_age_key");
+    assert_eq!(report["fixes"][0]["status"], "fixed");
+    assert_eq!(status_of(&report, "fnox_age_key"), "ok");
+    assert_eq!(status_of(&report, "fnox_secrets"), "ok");
+    let mode = fs::metadata(&age_key).unwrap().permissions().mode() & 0o777;
+    assert_eq!(mode, 0o600);
+
+    // The fake mise refuses `install`: a fix that fails exits 4 and says so.
+    let (code, report) = fix(&[("FAKE_MISE_INSTALLED", "false")]);
+    assert_eq!(code, Some(4), "{report}");
+    assert_eq!(report["fixes"][0]["check"], "mise_tools");
+    assert_eq!(report["fixes"][0]["status"], "failed");
 }
 
 fn git(dir: &Path, args: &[&str]) {
@@ -1178,6 +1213,40 @@ fn doctor_fails_on_uninitialised_submodule() {
         check["detail"].as_str().unwrap().contains("src/dep"),
         "{check}"
     );
+
+    let fix = |args: &[&str]| {
+        let out = isolated_cmd(&hub, &home)
+            .env("SKOGAI", &hub)
+            // The fixture's submodule is a local path, which git refuses by default.
+            .env("GIT_CONFIG_COUNT", "1")
+            .env("GIT_CONFIG_KEY_0", "protocol.file.allow")
+            .env("GIT_CONFIG_VALUE_0", "always")
+            .args(["--json", "doctor", "--fix"])
+            .args(args)
+            .output()
+            .unwrap();
+        let report: Value = serde_json::from_str(&stdout_str(&out)).unwrap();
+        let fix = report["fixes"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .find(|f| f["check"] == "submodules")
+            .cloned();
+        (out.status.code(), fix)
+    };
+    let (code, planned) = fix(&["--dry-run"]);
+    assert_eq!(
+        (code, &planned.unwrap()["status"]),
+        (Some(0), &"planned".into())
+    );
+    assert_eq!(run(true).0, Some(3), "a dry run changes nothing");
+    let (code, fixed) = fix(&[]);
+    assert_eq!(
+        (code, &fixed.unwrap()["status"]),
+        (Some(0), &"fixed".into())
+    );
+    assert_eq!(run(true).0, Some(0));
+    assert_eq!(fix(&[]).1, None, "nothing left to fix");
 }
 
 #[test]

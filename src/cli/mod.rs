@@ -69,6 +69,11 @@ pub enum Command {
     /// (`SKOGAI_AGENT`); and the discovered extensions and their usage specs.
     ///
     /// The verdict is data, so a failed check still exits 0 unless --strict is given.
+    ///
+    /// --fix makes the simple repairs and then checks again: it makes the fnox age key private,
+    /// sets `MISE_DEFAULT_CONFIG_FILENAME` for the next login, checks out missing submodules and
+    /// installs missing hub tools. Anything else is listed as `manual`, with what to do. Without
+    /// --fix, doctor changes nothing.
     Doctor(doctor::DoctorArgs),
 
     /// List built-in and discovered external skogai-* commands

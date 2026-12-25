@@ -28,7 +28,7 @@ One binary that humans and agents use the same way. mise installs it from signed
 | Extensions | `skogai commands --usage`: each extension's spec from a sidecar `.usage.kdl`, a `#USAGE` header, `--usage` (2s timeout), or a bare pass-through | Done; `examples/commands/` has one template per source | `src/extspec.rs` |
 | Extensions | `skogai module new\|check\|kdl`: make a folder or argc module, check argc modules, generate their usage sidecar | Done; `check` and `kdl` need `argc` on `PATH` | `src/cli/module.rs`, `src/argc.rs` |
 | Extensions | Live demo extension `skogai demo` inside this repo | Done | `.skogai/commands/` |
-| Doctor | `skogai doctor [--strict] [--json]`: one verdict over path, tool, mise, git, fnox, shell and commands checks; `--strict` exits 3 on a fail | Done, covers every step of the hub's fresh-machine setup (Hub bootstrap milestone, closed) | `src/cli/doctor.rs`, `src/cli/doctor/` |
+| Doctor | `skogai doctor [--strict] [--fix [--dry-run]] [--json]`: one verdict over path, tool, mise, git, fnox, shell and commands checks; `--strict` exits 3 on a fail; `--fix` makes the simple repairs | Done, covers every step of the hub's fresh-machine setup (Hub bootstrap milestone, closed) | `src/cli/doctor.rs`, `src/cli/doctor/` |
 | Log | `skogai log runs` / `log show <id>`: read-only reader for the append-only `run.jsonl` written by `skogai-runner` and by `skogai events publish` | Done | `src/cli/log.rs` |
 | Events | `skogai events hook`: logs Claude Code hook events per worktree, with optional journal, state files and git steps. `events publish` / `expand`: one run per session in `run.jsonl`, and back to its rows | Done | `src/cli/events/` |
 | Release | Tag `vX.Y.Z` builds 4 targets, uploads usage spec and man page, signs a packslip manifest through Sigstore, then publishes | Done | `.github/workflows/release.yml` |
@@ -68,7 +68,7 @@ This is a proposal for discussion, grouped by the hub milestones, in roadmap ord
 
 **Before 2.0, small fixes:** deleting the `v0.1.2` draft.
 
-**Next: `doctor --fix`** (DECISIONS.md 2026-12-11), see ROADMAP.md.
+**Done in 0.15.0: `doctor --fix`** (DECISIONS.md 2026-12-11), see `.skogai/docs/doctor.md`.
 
 **Agent mail (parked 2026-12-11, 5 open issues):**
 - `skogai-mail` as an external first (`inbox`, `read`, `send`, `reply`), promoted to a built-in later (hub #3). It needs `AGENTMAIL_TOKEN` granted per command through `mise x --secrets` (hub #2).
@@ -76,7 +76,7 @@ This is a proposal for discussion, grouped by the hub milestones, in roadmap ord
 **Hub as one command (no issues yet):** agent tasks, submodule sync and gitlink bumps behind `skogai`. These are the first **write** commands, so they need:
 - the `effect=write|destructive` annotations used for real, and the write convention in DECISIONS.md (write when run, `--dry-run` to preview),
 - `fs::atomic_write` and exit `4` on apply failure,
-- doctor checks that become `--fix` actions.
+- more doctor checks that become `--fix` actions (completions).
 
 **Orchestration (no issues yet):** herdr and work orders on top of identity and mail. A Rust `run.jsonl` writer would belong here, so `log` reads skogai's own runs (today only `skogai events publish` writes it, one run per Claude session).
 

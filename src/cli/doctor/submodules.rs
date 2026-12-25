@@ -37,6 +37,16 @@ pub fn checks(hub_dir: Option<&Path>, git_bin: Option<&Path>) -> Vec<CheckItem> 
     ]
 }
 
+/// Submodules that are not checked out, by path.
+pub(super) fn uninitialised(hub: &Path, git: &Path) -> Vec<String> {
+    super::run_capture(git, &["submodule", "status"], hub)
+        .unwrap_or_default()
+        .lines()
+        .filter(|line| line.starts_with('-'))
+        .map(|line| submodule_path(line).to_string())
+        .collect()
+}
+
 /// The path in a `git submodule status` line: `<flag><sha> <path>[ (<describe>)]`.
 fn submodule_path(line: &str) -> &str {
     let rest = line.get(1..).unwrap_or("");

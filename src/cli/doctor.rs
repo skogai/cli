@@ -15,12 +15,14 @@ use crate::extspec;
 use crate::output::Output;
 
 mod claude;
+mod fix;
 mod fnox;
 mod identity;
 mod mise;
 mod shell;
 mod submodules;
 
+pub use fix::{FixItem, FixStatus};
 pub use mise::MiseEnv;
 
 #[derive(Debug, Args)]
@@ -28,6 +30,14 @@ pub struct DoctorArgs {
     /// Exit with code 3 if any required check fails
     #[arg(long)]
     pub strict: bool,
+
+    /// Repair what can be repaired safely, then check again
+    #[arg(long)]
+    pub fix: bool,
+
+    /// Show what --fix would do without doing it
+    #[arg(long, requires = "fix")]
+    pub dry_run: bool,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, JsonSchema)]
@@ -64,6 +74,9 @@ pub struct DoctorReport {
     pub strict: bool,
     pub checks: Vec<CheckItem>,
     pub external_commands: Vec<DiscoveredExternal>,
+    /// With --fix: one entry per check that was not ok. The checks above ran after the fixes.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub fixes: Option<Vec<FixItem>>,
 }
 
 #[must_use]
@@ -178,6 +191,7 @@ pub fn build_report(
         strict,
         checks,
         external_commands,
+        fixes: None,
     }
 }
 
@@ -414,18 +428,46 @@ fn is_executable(path: &Path) -> bool {
     }
 }
 
+fn print_fixes(out: &mut impl Write, fixes: &[FixItem]) -> std::io::Result<()> {
+    if fixes.is_empty() {
+        return writeln!(out, "fixes: nothing to fix");
+    }
+    writeln!(out, "fixes:")?;
+    let width = fixes.iter().map(|f| f.check.len()).max().unwrap_or(0);
+    for fix in fixes {
+        writeln!(
+            out,
+            "  {:<7}  {:<width$}  {}",
+            fix.status.as_str(),
+            fix.check,
+            fix.detail,
+        )?;
+    }
+    Ok(())
+}
+
 pub fn run(
     args: &DoctorArgs,
     ctx: &SkogaiContext,
     output: &Output,
 ) -> Result<ExitStatus, SkogaiError> {
     let path_env = std::env::var_os("PATH");
-    let report = build_report(
-        ctx,
-        path_env.as_deref(),
-        &MiseEnv::from_process(),
-        args.strict,
-    );
+    let env = MiseEnv::from_process();
+    let mut report = build_report(ctx, path_env.as_deref(), &env, args.strict);
+    if args.fix {
+        let git = find_on_path("git", path_env.as_deref());
+        let mise = find_on_path("mise", path_env.as_deref());
+        let tools = fix::Tools {
+            git: git.as_deref(),
+            mise: mise.as_deref(),
+        };
+        let hub = ctx.hub_dir.as_ref().map(|h| h.path.as_path());
+        let fixes = fix::fix_all(&report.checks, hub, &env, &tools, args.dry_run);
+        if fixes.iter().any(|f| f.status == FixStatus::Fixed) {
+            report = build_report(ctx, path_env.as_deref(), &env, args.strict);
+        }
+        report.fixes = Some(fixes);
+    }
 
     if output.json {
         output.print_json(&report)?;
@@ -456,9 +498,22 @@ pub fn run(
                 source: e,
             })?;
         }
+        if let Some(fixes) = &report.fixes {
+            print_fixes(&mut stdout, fixes).map_err(|e| SkogaiError::Io {
+                path: None,
+                source: e,
+            })?;
+        }
     }
 
-    if args.strict && report.verdict == CheckStatus::Fail {
+    let fix_failed = report
+        .fixes
+        .iter()
+        .flatten()
+        .any(|f| f.status == FixStatus::Failed);
+    if fix_failed {
+        Ok(ExitStatus::Io)
+    } else if args.strict && report.verdict == CheckStatus::Fail {
         Ok(ExitStatus::Rejected)
     } else {
         Ok(ExitStatus::Ok)
