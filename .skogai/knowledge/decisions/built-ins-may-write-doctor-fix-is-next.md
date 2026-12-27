@@ -12,3 +12,5 @@ concerns: []
 
 - The "few and read-only" rule for built-ins changes to: built-ins are few, and a built-in that writes declares `effect=write` (or `destructive`) in `build_usage_spec()` and follows "Write commands write when run". The first one is `skogai doctor --fix` (see "Installs and updates stay outside the binary"), so `skogai` can set up and manage its own hub.
 - Real agent mail (`skogai/agentmail`, hub issues #2–#6) is parked. A way for agents and the owner to talk through the CLI stays on the roadmap, but its shape is open.
+
+2026-12-27: agent mail is no longer parked. It is active but not fully realized, see the hub's `agent-mail-is-off-hold`.

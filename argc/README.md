@@ -1,6 +1,6 @@
 # skogai, the argc edition
 
-The same CLI as `src/`, written as [argc](https://github.com/sigoden/argc) scripts, to see how far argc's comment tags carry completion, validation and modules. It is a prototype next to the Rust binary, not a replacement: nothing here is in a release. **Frozen since 2026-12-24:** `skogai module new`, `check` and `kdl` are in the Rust binary now, and it has built-ins this one lacks (DECISIONS.md, "Two module styles"). What came out of putting the two side by side is in [usage-vs-argc.md](../.skogai/docs/usage-vs-argc.md).
+The same CLI as `src/`, written as [argc](https://github.com/sigoden/argc) scripts, to see how far argc's comment tags carry completion, validation and modules. It is a prototype next to the Rust binary, not a replacement: nothing here is in a release. **Frozen since 2026-12-24:** `skogai module new`, `check` and `kdl` are in the Rust binary now, and it has built-ins this one lacks (`two-module-styles-and-skogai-module-is-built-in`, since replaced by `modules-are-argc-scripts`). What came out of putting the two side by side is in [usage-vs-argc.md](../.skogai/docs/usage-vs-argc.md).
 
 ## Try it
 

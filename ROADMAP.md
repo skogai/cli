@@ -1,6 +1,6 @@
 # ROADMAP
 
-The `skogai` commands and features that other SkogAI repos plan, specify or already prototype, sorted into the hub's milestone order. [FEATURES.md](FEATURES.md) is the inventory of what this binary does today and its known gaps. This file is about what other repos expect it to do. Work items still live as issues on [`skogai/skogai`](https://github.com/skogai/skogai/milestones). An entry here is a candidate, not a decision: [DECISIONS.md](DECISIONS.md) and the hub's `DECISIONS.md` decide.
+The `skogai` commands and features that other SkogAI repos plan, specify or already prototype, sorted into the hub's milestone order. [FEATURES.md](FEATURES.md) is the inventory of what this binary does today and its known gaps. This file is about what other repos expect it to do. Work items still live as issues on [`skogai/skogai`](https://github.com/skogai/skogai/milestones). An entry here is a candidate, not a decision: the [decisions](.skogai/knowledge/decisions/) here and in the hub decide.
 
 Collected 2026-12-10 from the sources below. Every claim was read in a source file; nothing was run. A `file:line` reference is relative to its repo at the commit listed.
 
@@ -22,7 +22,7 @@ Also scanned, with nothing found that belongs in the CLI: `podman`, `harness`, `
 
 ## How to read an entry
 
-- **Shape:** *built-in* lives in `src/cli/` and goes through a release. *External* is a `skogai-<name>` executable found by `src/ext.rs` and can ship without a release. Built-ins are few, and since 2026-12-11 they may write when they declare an `effect` (DECISIONS.md).
+- **Shape:** *built-in* lives in `src/cli/` and goes through a release. *External* is a `skogai-<name>` executable found by `src/ext.rs` and can ship without a release. Built-ins are few, and since 2026-12-11 they may write when they declare an `effect` (`built-ins-may-write-doctor-fix-is-next`).
 - **Effect:** `read`, `write` or `destructive`, as `build_usage_spec()` would annotate it.
 - **State:** *spec'd* means a written spec exists. *prototype* means working code exists in another repo or language. *idea* means it is only mentioned.
 
@@ -42,7 +42,7 @@ Built in 0.15.0; what it fixes is in `.skogai/docs/doctor.md`. Left out of the f
 
 ## Milestone 1: agent mail (hub milestone "Agent mail in the skogai CLI")
 
-**Parked on 2026-12-11.** Real mail through agentmail waits (DECISIONS.md). A way for agents and the owner to talk through the CLI is still wanted, but its shape is open. The entries below are kept as input for it.
+**Active, not fully realized.** Real mail through agentmail was parked on 2026-12-11 and taken off hold on 2026-12-14 (the hub's `agent-mail-is-off-hold`). A way for agents and the owner to talk through the CLI is still wanted, but its shape is open. The entries below are kept as input for it.
 
 The order is set by hub decision `roadmap-bootstrap-first`. The identity rule is at hub decision `agent-mail-identity`.
 
@@ -56,7 +56,7 @@ The order is set by hub decision `roadmap-bootstrap-first`. The identity rule is
 | `skogai mail reply <id>` | external | write | spec'd | hub issue #3 |
 | `skogai mail mailboxes`, `mail thread <id>`, `inbox --since/--before`, `mail archive`, `mail unread` | external | read/write | idea; waits on the API | hub issue #4 (agentmail API: paging, since, archive, unread, `GET /api/mailboxes`, threads) |
 
-Prerequisite outside this repo: `AGENTMAIL_TOKEN` in the hub's `fnox.toml`, granted to the mail command only through `mise x --secrets` (hub issue #2). Later: per-agent tokens (hub issue #6). The issue says to promote `skogai-mail` to a built-in once it works. Since built-ins may now write (DECISIONS.md 2026-12-11), that is allowed.
+Prerequisite outside this repo: `AGENTMAIL_TOKEN` in the hub's `fnox.toml`, granted to the mail command only through `mise x --secrets` (hub issue #2). Later: per-agent tokens (hub issue #6). The issue says to promote `skogai-mail` to a built-in once it works. Since built-ins may now write (`built-ins-may-write-doctor-fix-is-next`), that is allowed.
 
 Owner backlog items that fit here, both about identity:
 
@@ -69,7 +69,7 @@ Per hub decision `roadmap-bootstrap-first`, this milestone puts "agent tasks, su
 
 ### The write convention
 
-Decided in DECISIONS.md (2026-12-11, "Write commands write when run"): normal commands write when they are run, with no `--apply` gate. The mise tasks in agentmail, cloudflare and runner use `--apply`. Their rebuilt `skogai` commands drop it.
+Decided in `write-commands-write-when-run`: normal commands write when they are run, with no `--apply` gate. The mise tasks in agentmail, cloudflare and runner use `--apply`. Their rebuilt `skogai` commands drop it.
 
 ### Commands
 
@@ -80,7 +80,7 @@ Decided in DECISIONS.md (2026-12-11, "Write commands write when run"): normal co
 | `skogai sync`: submodules initialised and on their tracked branch | external | write | idea; its check exists in `doctor` (`src/cli/doctor/submodules.rs`) | hub decision `roadmap-bootstrap-first` |
 | `skogai bump <submodule>`: move a gitlink and commit "Bump <name> to <sha>" | external | write | idea; done by hand today (hub log: "Bump cli submodule to 4637a74") | hub decision `roadmap-bootstrap-first` |
 | `skogai doctor --fix` | built-in, write mode | write | done, 0.15.0 | FEATURES.md line 71 |
-| `skogai config get\|set\|unset\|list\|env\|files` | Rust, shape open | read/write | prototype in bash, to be rebuilt in Rust (DECISIONS.md 2026-12-11): `v0.0.1` tagged, the mise-backed 0.0.2 on master | skogai2-cli `AGENTS.md:107-120`, `docs/config.md`; runner `modules/core/argc.sh:25-119`; monorepo proposal U1 (`03-unified-proposal.md:39`) |
+| `skogai config get\|set\|unset\|list\|env\|files` | Rust, shape open | read/write | prototype in bash, to be rebuilt in Rust (`prototypes-are-rebuilt-in-rust`): `v0.0.1` tagged, the mise-backed 0.0.2 on master | skogai2-cli `AGENTS.md:107-120`, `docs/config.md`; runner `modules/core/argc.sh:25-119`; monorepo proposal U1 (`03-unified-proposal.md:39`) |
 | `skogai check [<dot>]`: type-check a `.skogai` dir | external | read | spec'd; runs today as `mise run dash:check` | dash `type/tool/skogai.md:19-28`; runner `TODO.md:19` |
 | `skogai resolve [<dot>]`: the resolved layers, with the layer each value came from | external | read | spec'd | dash `type/tool/skogai.md:30-32` |
 | `skogai plan [<dot>]`: the patch `apply` would make | external | read | spec'd | dash `type/tool/skogai.md:34-36` |
@@ -88,7 +88,7 @@ Decided in DECISIONS.md (2026-12-11, "Write commands write when run"): normal co
 
 Notes:
 
-- `skogai config` is rebuilt in Rust, not adopted from bash (DECISIONS.md 2026-12-11). The bash `skogai-config` and its `docs/config.md` are the spec for the port.
+- `skogai config` is rebuilt in Rust, not adopted from bash (`prototypes-are-rebuilt-in-rust`). The bash `skogai-config` and its `docs/config.md` are the spec for the port.
 - `check / resolve / plan / apply` have three open questions upstream: where a dot records its dash ref, merge semantics per field, and how a type declares a derived file (runner `TODO.md:11,12,18`).
 
 ## Milestone 3: orchestration (hub milestone #4, no issues yet)
@@ -137,6 +137,6 @@ From FEATURES.md lines 75-82. These make new commands cheap and safe for agents:
 
 ## Open questions for the owner
 
-The questions on the write convention, config and promoting mail were answered on 2026-12-11 and are recorded in DECISIONS.md.
+The questions on the write convention, config and promoting mail were answered on 2026-12-11 and are recorded in the [decisions](.skogai/knowledge/decisions/).
 
 1. **Mise tasks as commands:** proposal U3 (`03-unified-proposal.md:61-63`) makes mise tasks the command interface in every repo, and hub decision `roadmap-bootstrap-first` puts hub work behind `skogai`. The owner asked "make mise tasks into commands as well?" One way to do that: `skogai` lists mise tasks tagged `agent` as commands (`skogai <task>` runs `mise run <task>`). They would get completion from the task's usage spec through the same mount that externals use. This is open until the owner confirms the shape.

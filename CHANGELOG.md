@@ -6,6 +6,10 @@ Entries before 0.2.0 were reconstructed from git history.
 
 ## [Unreleased]
 
+### Removed
+
+- `DECISIONS.md`, which only pointed to `.skogai/knowledge/decisions/`. Links go there directly.
+
 ## [0.17.1] - 2026-12-25
 
 ### Changed

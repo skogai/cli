@@ -1,12 +1,12 @@
 # FEATURES
 
-What `skogai` does today, what has to keep working, and what is missing. This is the input for the 2.0 roadmap. Work items themselves live as issues on [`skogai/skogai`](https://github.com/skogai/skogai/milestones), in the order set by its `DECISIONS.md`.
+What `skogai` does today, what has to keep working, and what is missing. This is the input for the 2.0 roadmap. Work items themselves live as issues on [`skogai/skogai`](https://github.com/skogai/skogai/milestones), in the order set by its [roadmap decision](https://github.com/skogai/skogai/blob/master/.skogai/knowledge/decisions/roadmap-testable-setup-first.md).
 
 State as of 2026-12-13, crate version `0.5.0`.
 
 ## What skogai is
 
-One binary that humans and agents use the same way. mise installs it from signed GitHub releases through the `packslip:` backend. Its clap definition plus `src/cli/spec.rs` make the [usage](https://usage.jdx.dev) spec that the binary prints itself, and that spec is the one source for the man page, completions, `reference.md`, the README and skill tables, and what agents read (`usage mcp`). Built-ins are deliberately few. Until `doctor --fix`, they are all read-only (DECISIONS.md 2026-12-11). Everything else is an external `skogai-<name>` executable that skogai finds, describes and runs.
+One binary that humans and agents use the same way. mise installs it from signed GitHub releases through the `packslip:` backend. Its clap definition plus `src/cli/spec.rs` make the [usage](https://usage.jdx.dev) spec that the binary prints itself, and that spec is the one source for the man page, completions, `reference.md`, the README and skill tables, and what agents read (`usage mcp`). Built-ins are deliberately few. Until `doctor --fix`, they are all read-only (`built-ins-may-write-doctor-fix-is-next`). Everything else is an external `skogai-<name>` executable that skogai finds, describes and runs.
 
 ## Feature map
 
@@ -41,7 +41,7 @@ One binary that humans and agents use the same way. mise installs it from signed
 
 ## What has to keep working
 
-These are load-bearing. A 2.0 can add to them but should not break them without a decision in `DECISIONS.md`.
+These are load-bearing. A 2.0 can add to them but should not break them without a [decision](.skogai/knowledge/decisions/).
 
 1. **One definition is the source of truth.** The clap definition in `src/cli/` drives `--help` directly and seeds `build_usage_spec()` in `src/cli/spec.rs`, which drives the man page, completions, the generated docs and agent discovery. Nothing is written by hand. Metadata added only in `src/cli/spec.rs` (`effect`, exit codes, examples) does not show up in `--help`.
 2. **Signed release identity.** `release.yml` keeps its name, and builds stay pure Rust, so `cross` needs no custom images and installed hubs keep upgrading.
@@ -69,13 +69,13 @@ This is a proposal for discussion, grouped by the hub milestones, in roadmap ord
 
 **Before 2.0, small fixes:** deleting the `v0.1.2` draft.
 
-**Done in 0.15.0: `doctor --fix`** (DECISIONS.md 2026-12-11), see `.skogai/docs/doctor.md`.
+**Done in 0.15.0: `doctor --fix`** (`built-ins-may-write-doctor-fix-is-next`), see `.skogai/docs/doctor.md`.
 
 **Agent mail (parked 2026-12-11, 5 open issues):**
 - `skogai-mail` as an external first (`inbox`, `read`, `send`, `reply`), promoted to a built-in later (hub #3). It needs `AGENTMAIL_TOKEN` granted per command through `mise x --secrets` (hub #2).
 
 **Hub as one command (no issues yet):** agent tasks, submodule sync and gitlink bumps behind `skogai`. These are the first **write** commands, so they need:
-- the `effect=write|destructive` annotations used for real, and the write convention in DECISIONS.md (write when run, `--dry-run` to preview),
+- the `effect=write|destructive` annotations used for real, and the write convention in `write-commands-write-when-run` (write when run, `--dry-run` to preview),
 - `fs::atomic_write` and exit `4` on apply failure,
 - more doctor checks that become `--fix` actions (completions).
 

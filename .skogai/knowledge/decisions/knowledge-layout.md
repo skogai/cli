@@ -21,3 +21,5 @@ Follows the hub's `.skogai/docs/research/lod.md`:
 
 
 2026-12-25: decisions moved to `.skogai/knowledge/decisions/`, see "Decisions are records".
+
+2026-12-27: `DECISIONS.md` is removed, see `decisions-are-records`.
