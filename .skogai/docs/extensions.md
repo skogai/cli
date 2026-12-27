@@ -19,7 +19,7 @@ level: L2
 - args after the name pass through untouched, and stdio is inherited,
 - `SKOGAI_LOCAL_DIR`, `SKOGAI_CONFIG_DIR`, `SKOGAI_STATE_DIR` and `SKOGAI_SYSTEM_DIR` are set for the child if unset in the caller, and `SKOGAI` only if a hub was found. `SKOGAI_COMMANDS` and `SKOGAI_LOG` are not injected,
 - the child's code is returned as is; death by signal becomes `128 + sig`,
-- global flags given to skogai (`--json`, `-q`, `-v`, `--color`) are **not** forwarded. This is a known gap.
+- global flags given to skogai reach the child as env: `SKOGAI_JSON=1`, `SKOGAI_QUIET=1`, `SKOGAI_VERBOSE=<count>`, `SKOGAI_COLOR=always|never` (`never` also sets `NO_COLOR=1`). One that is off is unset, so a script only tests whether the variable is set. skogai reads the same variables itself, so a module that calls `skogai` passes them on.
 
 ## Describing ([`src/extspec.rs`](../../src/extspec.rs))
 

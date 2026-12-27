@@ -9,6 +9,7 @@ use serde::Serialize;
 
 use crate::context::SkogaiContext;
 use crate::error::{ExitStatus, SkogaiError};
+use crate::output::{ColorChoice, Output};
 
 /// Names reserved by the CLI that external `skogai-*` commands may never shadow.
 pub const RESERVED_COMMANDS: &[&str] = &[
@@ -149,7 +150,11 @@ pub fn find_active_external(
         .map(|cmd| cmd.path)
 }
 
-pub fn exec_external(args: &[OsString], ctx: &SkogaiContext) -> Result<ExitStatus, SkogaiError> {
+pub fn exec_external(
+    args: &[OsString],
+    ctx: &SkogaiContext,
+    output: &Output,
+) -> Result<ExitStatus, SkogaiError> {
     let Some(raw_name) = args.first() else {
         return Err(SkogaiError::Usage("missing command name".to_string()));
     };
@@ -184,6 +189,17 @@ pub fn exec_external(args: &[OsString], ctx: &SkogaiContext) -> Result<ExitStatu
     inject_if_unset(&mut cmd, "SKOGAI_SYSTEM_DIR", &ctx.system_dir.path);
     if let Some(ref hub) = ctx.hub_dir {
         inject_if_unset(&mut cmd, "SKOGAI", &hub.path);
+    }
+
+    // The global flags skogai took off the command line. Most tools already obey NO_COLOR.
+    for (key, value) in output.external_env() {
+        match value {
+            Some(value) => cmd.env(key, value),
+            None => cmd.env_remove(key),
+        };
+    }
+    if output.color == ColorChoice::Never {
+        cmd.env("NO_COLOR", "1");
     }
 
     let status = cmd.status().map_err(|e| SkogaiError::io(&exe, e))?;

@@ -39,6 +39,9 @@ fn isolated_cmd(cwd: &Path, home: &Path) -> Command {
         .env_remove("SKOGAI_COMMANDS")
         .env_remove("SKOGAI_LOG")
         .env_remove("SKOGAI_JSON")
+        .env_remove("SKOGAI_QUIET")
+        .env_remove("SKOGAI_VERBOSE")
+        .env_remove("SKOGAI_COLOR")
         .env_remove("SKOGAI_AGENT")
         .env_remove("NO_COLOR")
         .env_remove("MISE_SHELL")
@@ -587,6 +590,60 @@ fn external_command_discovery_precedence_env_injection_and_exit_code() {
         .unwrap();
     assert_eq!(builtin.status.code(), Some(0));
     assert!(!stdout_str(&builtin).contains("HIJACKED"));
+}
+
+#[cfg(unix)]
+#[test]
+fn global_flags_reach_externals_as_env() {
+    use std::os::unix::fs::PermissionsExt;
+
+    let tmp = tempdir().unwrap();
+    let script = tmp.path().join("skogai-probe");
+    fs::write(
+        &script,
+        "#!/bin/sh\nprintf '%s,%s,%s,%s,%s' \"${SKOGAI_JSON-unset}\" \"${SKOGAI_QUIET-unset}\" \"${SKOGAI_VERBOSE-unset}\" \"${SKOGAI_COLOR-unset}\" \"${NO_COLOR-unset}\"\n",
+    )
+    .unwrap();
+    fs::set_permissions(&script, fs::Permissions::from_mode(0o755)).unwrap();
+    let probe = |env: &[(&str, &str)], flags: &[&str]| {
+        let out = isolated_cmd(tmp.path(), tmp.path())
+            .env("SKOGAI_COMMANDS", tmp.path())
+            .envs(env.iter().copied())
+            .args(flags)
+            .arg("probe")
+            .output()
+            .unwrap();
+        assert_eq!(out.status.code(), Some(0), "stderr: {}", stderr_str(&out));
+        stdout_str(&out)
+    };
+
+    assert_eq!(probe(&[], &[]), "unset,unset,unset,unset,unset");
+    assert_eq!(
+        probe(&[], &["--json", "-q", "-vv", "--color", "never"]),
+        "1,1,2,never,1"
+    );
+    assert_eq!(
+        probe(&[], &["--color", "always"]),
+        "unset,unset,unset,always,unset"
+    );
+    // The same settings from the environment, as a module that calls skogai again passes them.
+    assert_eq!(
+        probe(
+            &[
+                ("SKOGAI_JSON", "1"),
+                ("SKOGAI_QUIET", "true"),
+                ("SKOGAI_VERBOSE", "2"),
+                ("SKOGAI_COLOR", "always")
+            ],
+            &[]
+        ),
+        "1,1,2,always,unset"
+    );
+    // Off in any spelling is unset for the module.
+    assert_eq!(
+        probe(&[("SKOGAI_JSON", "off"), ("SKOGAI_QUIET", "")], &[]),
+        "unset,unset,unset,unset,unset"
+    );
 }
 
 #[test]

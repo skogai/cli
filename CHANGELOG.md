@@ -6,6 +6,14 @@ Entries before 0.2.0 were reconstructed from git history.
 
 ## [Unreleased]
 
+### Added
+
+- The global flags reach modules: `skogai --json <name>` runs the module with `SKOGAI_JSON=1`, and `-q`, `-v` and `--color` set `SKOGAI_QUIET`, `SKOGAI_VERBOSE` and `SKOGAI_COLOR`. skogai reads the same variables itself.
+
+### Fixed
+
+- `SKOGAI_JSON=1` was rejected with "invalid value '1' for '--json'"; only `true` and `false` worked. `0`, `no`, `off` and an empty value now mean off.
+
 ## [0.17.2] - 2026-12-27
 
 ### Removed

@@ -47,12 +47,18 @@ skogai help log runs
 
   **Environment Variable:** `SKOGAI_JSON`
 - **`-q --quiet`** — Suppress non-essential diagnostics on stderr
+
+  **Environment Variable:** `SKOGAI_QUIET`
 - **`-v --verbose`** — Increase diagnostic verbosity on stderr
+
+  **Environment Variable:** `SKOGAI_VERBOSE`
 - **`--color <COLOR>`** — Control colored output on human-readable views
 
   **Choices:** `auto`, `always`, `never`
 
   **Default:** `auto`
+
+  **Environment Variable:** `SKOGAI_COLOR`
 
 ## Environment
 

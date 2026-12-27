@@ -229,13 +229,16 @@ fn kdl(args: &KdlArgs, ctx: &SkogaiContext) -> Result<ExitStatus, SkogaiError> {
 const SHARED_SETTINGS: &[&str] = &[
     "SKOGAI",
     "SKOGAI_AGENT",
+    "SKOGAI_COLOR",
     "SKOGAI_COMMANDS",
     "SKOGAI_CONFIG_DIR",
     "SKOGAI_JSON",
     "SKOGAI_LOCAL_DIR",
     "SKOGAI_LOG",
+    "SKOGAI_QUIET",
     "SKOGAI_STATE_DIR",
     "SKOGAI_SYSTEM_DIR",
+    "SKOGAI_VERBOSE",
 ];
 
 /// Bash builtins that argc's generated code or an ordinary script calls. A command is a bash

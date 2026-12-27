@@ -148,10 +148,10 @@ pub fn dispatch(cli: Cli) -> Result<ExitStatus, SkogaiError> {
         Command::Events(args) => events::run(&args, &ctx, &output),
         Command::Plugin(args) => plugin::run(&args),
         Command::Module(args) => module::run(&args, &ctx, &output),
-        Command::Update(args) => update::run(&args, &ctx),
+        Command::Update(args) => update::run(&args, &ctx, &output),
         Command::Smallhours(args) => smallhours::run(&args),
         Command::Help(args) => help::run(&args, &ctx, &output),
         Command::Complete(args) => complete::run(&args, &ctx),
-        Command::External(args) => ext::exec_external(&args, &ctx),
+        Command::External(args) => ext::exec_external(&args, &ctx, &output),
     }
 }

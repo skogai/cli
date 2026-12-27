@@ -68,7 +68,7 @@ Data files go in a folder `<name>/` beside the script. Find it with `dirname "$(
 
 - ``--x=80[`fn`]`` is read as a literal default. A default and computed choices cannot be combined; set the default in the function.
 - A command named like a bash builtin (`read`, `test`, `printf`) replaces it. Name the function `read_`; the command is still `read`. Do the same for a program the script itself calls, such as `ls_`.
-- argc 1.25 does not apply a flag's `$SKOGAI_JSON` binding. Read `${argc_json:-${SKOGAI_JSON:-}}`.
+- argc 1.25 does not apply a flag's `$SKOGAI_JSON` binding. Read `${argc_json:-${SKOGAI_JSON:-}}`. `skogai --json <name>` sets it to 1; `-q`, `-v` and `--color` come as `SKOGAI_QUIET`, `SKOGAI_VERBOSE` and `SKOGAI_COLOR`. One that is off is unset.
 - Any line that starts with `# @` is a tag, also in a heredoc.
 - `argc --argc-eval "$0"` fails after a `cd` when `$0` is relative, so do not `cd` at the top level.
 - Unset `argc_*` are really unset: under `set -u` write `${argc_x:-}`. An array is fine as `"${argc_xs[@]}"`.

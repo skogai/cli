@@ -1,5 +1,6 @@
 use std::io::{IsTerminal, Write};
 
+use clap::builder::FalseyValueParser;
 use clap::{ArgAction, Args, ValueEnum};
 use serde::Serialize;
 
@@ -27,19 +28,19 @@ impl ColorChoice {
 #[derive(Debug, Clone, Args)]
 pub struct GlobalOpts {
     /// Emit machine-readable JSON on stdout
-    #[arg(long, global = true, env = "SKOGAI_JSON")]
+    #[arg(long, global = true, env = "SKOGAI_JSON", value_parser = FalseyValueParser::new())]
     pub json: bool,
 
     /// Suppress non-essential diagnostics on stderr
-    #[arg(short, long, global = true)]
+    #[arg(short, long, global = true, env = "SKOGAI_QUIET", value_parser = FalseyValueParser::new())]
     pub quiet: bool,
 
     /// Increase diagnostic verbosity on stderr
-    #[arg(short, long, global = true, action = ArgAction::Count)]
+    #[arg(short, long, global = true, env = "SKOGAI_VERBOSE", action = ArgAction::Count)]
     pub verbose: u8,
 
     /// Control colored output on human-readable views
-    #[arg(long, global = true, value_enum, default_value_t = ColorChoice::Auto)]
+    #[arg(long, global = true, env = "SKOGAI_COLOR", value_enum, default_value_t = ColorChoice::Auto)]
     pub color: ColorChoice,
 }
 
@@ -63,6 +64,31 @@ impl Output {
             color: opts.color,
             no_color,
         }
+    }
+
+    /// What an external command is told about the global flags: a value to set, or `None` to unset.
+    ///
+    /// A value the caller spelled another way (`SKOGAI_JSON=off`) is normalized, so a module only
+    /// has to test whether the variable is set.
+    #[must_use]
+    pub fn external_env(&self) -> [(&'static str, Option<String>); 4] {
+        let on = |flag: bool| flag.then(|| "1".to_string());
+        [
+            ("SKOGAI_JSON", on(self.json)),
+            ("SKOGAI_QUIET", on(self.quiet)),
+            (
+                "SKOGAI_VERBOSE",
+                (self.verbose > 0).then(|| self.verbose.to_string()),
+            ),
+            (
+                "SKOGAI_COLOR",
+                match self.color {
+                    ColorChoice::Auto => None,
+                    ColorChoice::Always => Some("always".to_string()),
+                    ColorChoice::Never => Some("never".to_string()),
+                },
+            ),
+        ]
     }
 
     #[must_use]

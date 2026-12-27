@@ -54,7 +54,7 @@ These are load-bearing. A 2.0 can add to them but should not break them without 
 Each of these was checked against `master` on 2026-12-06 and updated on 2026-12-13.
 
 1. **Fixed in 0.3.2: the hub was found wrongly inside the vendored submodule.** Hub detection took the nearest ancestor with any `.skogai/` directory. This repo has its own `.skogai/commands/`, so inside `$hub/.skogai/src/cli`, `SKOGAI` resolved to the submodule and doctor skipped the hub's mise checks (seen with v0.3.1 on the hub). Detection now looks for the hub marker `.skogai/config/mise.toml` first.
-2. **Global flags don't reach externals.** `skogai --json demo` runs the demo in text mode. `--json`, `-q`, `-v` and `--color` are consumed by skogai and not passed on, for example as `SKOGAI_JSON=1`.
+2. **Fixed in 0.18.0: global flags didn't reach externals.** They are passed on as `SKOGAI_JSON=1`, `SKOGAI_QUIET=1`, `SKOGAI_VERBOSE` and `SKOGAI_COLOR`.
 3. **Errors are text only.** With `--json`, an error is still `error: …` on stderr with no JSON form. That is fine for humans, but an agent has only the exit code.
 4. **`--color` and `-v` are no-ops.** No built-in prints color, and nothing calls `verbose_diag`.
 5. **`log` ignores `--json`.** It always prints JSONL, and its read errors exit `2` where the contract says IO is `4`. The run-log contract may intend this; it needs a decision.
@@ -82,7 +82,6 @@ This is a proposal for discussion, grouped by the hub milestones, in roadmap ord
 **Orchestration (no issues yet):** herdr and work orders on top of identity and mail. A Rust `run.jsonl` writer would belong here, so `log` reads skogai's own runs (today only `skogai events publish` writes it, one run per Claude session).
 
 **Contract hardening (what would make it "2.0"):**
-- Pass global flags to externals as env (issue 2).
 - Structured JSON errors on stderr when `--json` is set (issue 3).
 - Either implement `--color`/`-v` or drop them (issue 4).
 - Version the JSON shapes of `env`, `doctor` and `commands`. Their schemas are in the spec since 0.5.0, but `usage diff` doesn't compare schemas yet.

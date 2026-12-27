@@ -10,6 +10,7 @@ use crate::context::SkogaiContext;
 use crate::error::{ExitStatus, SkogaiError};
 use crate::ext::{discover_externals, exec_external, process_exit_code};
 use crate::extspec::resolve_active;
+use crate::output::Output;
 
 /// The packslip tool id that mise installs skogai from.
 pub const TOOL: &str = "packslip:github.com/skogai/cli";
@@ -61,7 +62,7 @@ impl Step {
         }
     }
 
-    fn run(&self, ctx: &SkogaiContext) -> Result<u8, SkogaiError> {
+    fn run(&self, ctx: &SkogaiContext, output: &Output) -> Result<u8, SkogaiError> {
         match self {
             Self::SelfUpdate(release) => {
                 let mut cmd = Command::new("mise");
@@ -94,7 +95,7 @@ impl Step {
             }
             Self::ExternalInstall(name) => {
                 let args = [OsString::from(name), OsString::from("install")];
-                Ok(exec_external(&args, ctx)?.code())
+                Ok(exec_external(&args, ctx, output)?.code())
             }
         }
     }
@@ -183,25 +184,34 @@ fn plan_installs(ctx: &SkogaiContext) -> Vec<Step> {
 }
 
 /// Runs every step in order and stops at the first that fails, passing its exit code through.
-pub fn run(args: &UpdateArgs, ctx: &SkogaiContext) -> Result<ExitStatus, SkogaiError> {
-    let code = run_steps(&plan_sources(args, ctx), args.dry_run, ctx)?;
+pub fn run(
+    args: &UpdateArgs,
+    ctx: &SkogaiContext,
+    output: &Output,
+) -> Result<ExitStatus, SkogaiError> {
+    let code = run_steps(&plan_sources(args, ctx), args.dry_run, ctx, output)?;
     if code != 0 {
         return Ok(ExitStatus::External(code));
     }
-    match run_steps(&plan_installs(ctx), args.dry_run, ctx)? {
+    match run_steps(&plan_installs(ctx), args.dry_run, ctx, output)? {
         0 => Ok(ExitStatus::Ok),
         code => Ok(ExitStatus::External(code)),
     }
 }
 
 /// Runs steps in order and returns the first exit code that isn't 0. A dry run only prints them.
-fn run_steps(steps: &[Step], dry_run: bool, ctx: &SkogaiContext) -> Result<u8, SkogaiError> {
+fn run_steps(
+    steps: &[Step],
+    dry_run: bool,
+    ctx: &SkogaiContext,
+    output: &Output,
+) -> Result<u8, SkogaiError> {
     for step in steps {
         eprintln!("# {}", step.label());
         if dry_run {
             continue;
         }
-        let code = step.run(ctx)?;
+        let code = step.run(ctx, output)?;
         if code != 0 {
             return Ok(code);
         }
