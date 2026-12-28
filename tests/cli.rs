@@ -769,7 +769,12 @@ fn sidecar_wins_and_bad_or_slow_specs_fall_back_to_bare() {
     mk("skogai-plain", "exit 1");
     // Hangs on --usage -> killed after the timeout, bare.
     mk("skogai-slow", "sleep 30");
-    mk("skogai-slow2", "sleep 30");
+    // Its child is killed with it, not left running.
+    let orphan = tmp.path().join("orphan.pid");
+    mk(
+        "skogai-slow2",
+        &format!("sleep 30 &\necho $! > '{}'\nwait", orphan.display()),
+    );
     mk("skogai-slow3", "sleep 30");
     // Shadowed by a built-in -> not emitted at all.
     mk("skogai-env", "echo 'cmd env'");
@@ -782,6 +787,21 @@ fn sidecar_wins_and_bad_or_slow_specs_fall_back_to_bare() {
         .unwrap();
     // Three timeouts of 2s, waited for together.
     assert!(started.elapsed() < std::time::Duration::from_secs(5));
+    let pid = fs::read_to_string(&orphan).unwrap();
+    let gone = (0..100).any(|_| {
+        // A killed process nobody has reaped yet still answers `kill -0`; its state is Z.
+        let ps = Command::new("ps")
+            .args(["-o", "stat=", "-p", pid.trim()])
+            .output()
+            .unwrap();
+        let state = String::from_utf8_lossy(&ps.stdout).trim().to_string();
+        let gone = state.is_empty() || state.starts_with('Z');
+        if !gone {
+            std::thread::sleep(std::time::Duration::from_millis(20));
+        }
+        gone
+    });
+    assert!(gone, "the timeout left the extension's child running");
     assert_eq!(out.status.code(), Some(0), "stderr: {}", stderr_str(&out));
     let spec = parse_mounted(&stdout_str(&out));
     let cmds = &spec.cmd.subcommands;

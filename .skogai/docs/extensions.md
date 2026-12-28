@@ -27,7 +27,7 @@ level: L2
 
 1. sidecar `skogai-<name>.usage.kdl` (static), next to the executable or next to the file it links to,
 2. `#USAGE` lines in a text script (static; a NUL in the first 8 KiB means binary and skips this). What the script declares at its top level (examples, completers, outputs, exit codes) moves onto `cmd <name>`,
-3. `skogai-<name> --usage` with stdin closed and a 2s timeout; stdout must exit 0,
+3. `skogai-<name> --usage` with stdin closed and a 2s timeout that kills its whole process group; stdout must exit 0,
 4. bare `cmd <name>` with a pass-through `[ARGS]…`.
 
 A spec that names another command, or more than one, falls through to the next source. That rule stops an extension from injecting commands under other names. Falling through is silent, because completion has to keep working, so `skogai doctor` reports a rejected sidecar or `#USAGE` header as `command_specs`.
