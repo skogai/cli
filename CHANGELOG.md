@@ -6,6 +6,8 @@ Entries before 0.2.0 were reconstructed from git history.
 
 ## [Unreleased]
 
+## [0.19.1] - 2026-12-28
+
 ### Fixed
 
 - An extension that hangs on `--usage` is stopped together with everything it started. Before, only the extension itself was killed, so a script that opens an editor left that editor running, hidden, after each completion or test run.
@@ -367,7 +369,8 @@ The `skogai` binary, usage spec, man page and skill are unchanged from 0.1.3. Th
 
 - First release: the `skogai` CLI scaffold with its usage spec, and the signed packslip release workflow.
 
-[Unreleased]: https://github.com/skogai/cli/compare/v0.19.0...HEAD
+[Unreleased]: https://github.com/skogai/cli/compare/v0.19.1...HEAD
+[0.19.1]: https://github.com/skogai/cli/compare/v0.19.0...v0.19.1
 [0.19.0]: https://github.com/skogai/cli/compare/v0.18.0...v0.19.0
 [0.18.0]: https://github.com/skogai/cli/compare/v0.17.2...v0.18.0
 [0.17.2]: https://github.com/skogai/cli/compare/v0.17.1...v0.17.2
