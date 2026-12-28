@@ -11,6 +11,7 @@ One row in `.skogai/logs/event.jsonl` at the git root for each event we act upon
 | `ts` | When the row was written, UTC, millisecond precision |
 | `event` | The hook event name (`hook_event_name`), such as `Stop` |
 | `action` | What the hook did. Left out when it only logged |
+| `terminal` | The hc (herdr-core) terminal address the session runs in, such as `t1fw`, from `HC_TERMINAL_ID`. Left out outside hc. A relaunched terminal gets a new address, so look its name up in `hc ls` while it is live |
 | `input` | The hook's stdin JSON, keys in the order Claude Code sent them |
 
 Other features read these `input` fields, so they must stay in the log:

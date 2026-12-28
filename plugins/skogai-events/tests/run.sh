@@ -9,8 +9,10 @@ hooks=$(cd "$(dirname "$0")/.." && pwd)/hooks/hooks.json
 repo=$(mktemp -d)
 trap 'rm -rf "$repo"' EXIT
 # Nothing here may read the caller's setup or write to the real hub.
-unset SKOGAI_JSON SKOGAI_LOCAL_DIR
+unset SKOGAI_JSON SKOGAI_LOCAL_DIR HC_TERMINAL_ID
 export SKOGAI_STATE_DIR=$repo/state SKOGAI_LOG=$repo/hub.jsonl
+# Global git hooks may reject the test identity.
+export GIT_CONFIG_GLOBAL=/dev/null GIT_CONFIG_SYSTEM=/dev/null
 for var in $(compgen -e CLAUDE_PLUGIN_OPTION_ || true); do unset "$var"; done
 git -C "$repo" init -q
 git -C "$repo" config user.name test
@@ -100,6 +102,14 @@ for event in PreToolUse PostToolUse; do
   row $event $p | CLAUDE_PLUGIN_OPTION_EVENTS='Post*' CLAUDE_PLUGIN_OPTION_LOG_PATH=other.jsonl hook $event
 done
 check "settings: only listed events, at log_path" "PostToolUse" "$(jq -r .event "$repo/other.jsonl")"
+
+# A session in an hc terminal says which one; outside hc the field is left out.
+for terminal in t1fw ''; do
+  row PreToolUse $p | HC_TERMINAL_ID=$terminal CLAUDE_PLUGIN_OPTION_LOG_PATH=terminal.jsonl hook PreToolUse
+done
+row PreToolUse $p | CLAUDE_PLUGIN_OPTION_LOG_PATH=terminal.jsonl hook PreToolUse
+check "rows carry the hc terminal, only inside hc" "t1fw|-|-" \
+  "$(jq -r 'if has("terminal") then .terminal else "-" end' "$repo/terminal.jsonl" | paste -sd'|')"
 
 # journal off: no entry, nothing committed.
 commits=$(git -C "$repo" rev-list --count HEAD)
