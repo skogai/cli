@@ -12,10 +12,12 @@
 
 use std::collections::{BTreeSet, HashMap};
 use std::io::Read;
+use std::os::unix::process::CommandExt;
 use std::path::{Path, PathBuf};
 use std::process::{Command, Stdio};
 use std::time::{Duration, Instant};
 
+use rustix::process::{Pid, Signal, kill_process_group};
 use schemars::JsonSchema;
 use serde::Serialize;
 use usage::spec::effect::SpecCommandEffect;
@@ -276,12 +278,15 @@ fn exec_usage(exe: &Path) -> Option<String> {
     capture(Command::new(exe).arg("--usage"))
 }
 
-/// The stdout of `command` when it exits 0 within [`EXEC_TIMEOUT`].
+/// The stdout of `command` when it exits 0 within [`EXEC_TIMEOUT`]. It runs in its own process
+/// group, so a timeout also ends what it started: an editor opened by a wrapper script that
+/// ignores `--usage` would otherwise stay behind, unseen, on every completion.
 fn capture(command: &mut Command) -> Option<String> {
     let mut child = command
         .stdin(Stdio::null())
         .stdout(Stdio::piped())
         .stderr(Stdio::null())
+        .process_group(0)
         .spawn()
         .ok()?;
     let mut stdout = child.stdout.take()?;
@@ -298,7 +303,7 @@ fn capture(command: &mut Command) -> Option<String> {
                 std::thread::sleep(Duration::from_millis(1));
             }
             _ => {
-                let _ = child.kill();
+                let _ = kill_process_group(Pid::from_child(&child), Signal::KILL);
                 let _ = child.wait();
                 return None;
             }
