@@ -1257,6 +1257,8 @@ esac
 
 fn git(dir: &Path, args: &[&str]) {
     let out = Command::new("git")
+        .env("GIT_CONFIG_GLOBAL", "/dev/null")
+        .env("GIT_CONFIG_SYSTEM", "/dev/null")
         .args(["-c", "protocol.file.allow=always"])
         .args(["-c", "user.name=t", "-c", "user.email=t@example.com"])
         .args(args)

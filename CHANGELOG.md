@@ -6,6 +6,12 @@ Entries before 0.2.0 were reconstructed from git history.
 
 ## [Unreleased]
 
+## [0.19.0] - 2026-12-28
+
+### Added
+
+- `skogai events hook` rows have a `terminal` field, the hc terminal the session runs in (`HC_TERMINAL_ID`), so a log row can be matched with `hc ls`. It is left out outside hc.
+
 ## [0.18.0] - 2026-12-27
 
 ### Added
@@ -357,7 +363,8 @@ The `skogai` binary, usage spec, man page and skill are unchanged from 0.1.3. Th
 
 - First release: the `skogai` CLI scaffold with its usage spec, and the signed packslip release workflow.
 
-[Unreleased]: https://github.com/skogai/cli/compare/v0.18.0...HEAD
+[Unreleased]: https://github.com/skogai/cli/compare/v0.19.0...HEAD
+[0.19.0]: https://github.com/skogai/cli/compare/v0.18.0...v0.19.0
 [0.18.0]: https://github.com/skogai/cli/compare/v0.17.2...v0.18.0
 [0.17.2]: https://github.com/skogai/cli/compare/v0.17.1...v0.17.2
 [0.17.1]: https://github.com/skogai/cli/compare/v0.17.0...v0.17.1

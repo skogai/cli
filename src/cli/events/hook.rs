@@ -86,6 +86,9 @@ struct Row<'a> {
     event: &'a str,
     #[serde(skip_serializing_if = "str::is_empty")]
     action: &'a str,
+    /// The hc (herdr-core) terminal the session runs in: hook input only has the session id.
+    #[serde(skip_serializing_if = "str::is_empty")]
+    terminal: &'a str,
     input: &'a Value,
 }
 
@@ -123,6 +126,7 @@ pub fn run(args: &HookArgs, ctx: &SkogaiContext) -> Result<(), SkogaiError> {
                 .to_string(),
             event,
             action: &done.join(", "),
+            terminal: &std::env::var("HC_TERMINAL_ID").unwrap_or_default(),
             input: &input,
         };
         rows::append(&log, &[row])?;
