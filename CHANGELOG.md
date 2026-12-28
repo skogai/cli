@@ -6,6 +6,10 @@ Entries before 0.2.0 were reconstructed from git history.
 
 ## [Unreleased]
 
+### Fixed
+
+- An extension that hangs on `--usage` is stopped together with everything it started. Before, only the extension itself was killed, so a script that opens an editor left that editor running, hidden, after each completion or test run.
+
 ## [0.19.0] - 2026-12-28
 
 ### Added
