@@ -6,6 +6,10 @@ Entries before 0.2.0 were reconstructed from git history.
 
 ## [Unreleased]
 
+### Added
+
+- The `skogai-workspaces` agent skill: how to open, make and change a workspace with the hub's `skogai workspace`, and when work needs one.
+
 ## [0.19.1] - 2026-12-28
 
 ### Fixed
