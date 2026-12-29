@@ -6,6 +6,8 @@ deciders: [skogix]
 supersedes: []
 superseded_by: []
 concerns: []
+review: done
+reviewed: 2026-12-29
 ---
 
 # Write commands write when run

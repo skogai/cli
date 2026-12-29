@@ -6,6 +6,8 @@ deciders: [skogix]
 supersedes: [two-module-styles-and-skogai-module-is-built-in]
 superseded_by: []
 concerns: []
+review: done
+reviewed: 2026-12-29
 ---
 
 # Modules are argc scripts
@@ -18,3 +20,5 @@ Owner, after `skogai decisions` was ported from hand-written parsing to argc: th
 - `new`, `check` and `kdl` stay built in. An argc module turns argc's exit codes into skogai's in its last lines: 2 for a rejected command line and for no command. `module check` warns when it does not.
 - How to write one is the `skogai-modules` skill, shipped with the release so it matches the installed `module new`.
 - `argc/` stays frozen; `skogai config` in Rust is the last thing to take from it.
+
+2026-12-29: skogix on review: "argc stands - but they can be done folder style if need be". The tooling is unchanged.

@@ -6,6 +6,8 @@ deciders: [skogix]
 supersedes: []
 superseded_by: []
 concerns: []
+review: done
+reviewed: 2026-12-29
 ---
 
 # Releases are tagged by CI, not by hand

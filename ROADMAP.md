@@ -80,7 +80,7 @@ Decided in `write-commands-write-when-run`: normal commands write when they are 
 | `skogai sync`: submodules initialised and on their tracked branch | external | write | idea; its check exists in `doctor` (`src/cli/doctor/submodules.rs`) | hub decision `roadmap-bootstrap-first` |
 | `skogai bump <submodule>`: move a gitlink and commit "Bump <name> to <sha>" | external | write | idea; done by hand today (hub log: "Bump cli submodule to 4637a74") | hub decision `roadmap-bootstrap-first` |
 | `skogai doctor --fix` | built-in, write mode | write | done, 0.15.0 | FEATURES.md line 71 |
-| `skogai config get\|set\|unset\|list\|env\|files` | Rust, shape open | read/write | prototype in bash, to be rebuilt in Rust (`prototypes-are-rebuilt-in-rust`): `v0.0.1` tagged, the mise-backed 0.0.2 on master | skogai2-cli `AGENTS.md:107-120`, `docs/config.md`; runner `modules/core/argc.sh:25-119`; monorepo proposal U1 (`03-unified-proposal.md:39`) |
+| `skogai config get\|set\|unset\|list\|env\|files` | Rust, shape open | read/write | prototype in bash, to be rebuilt in Rust (`prototypes-are-rebuilt-in-rust`; 2026-12-29: that record was dropped by skogix on review): `v0.0.1` tagged, the mise-backed 0.0.2 on master | skogai2-cli `AGENTS.md:107-120`, `docs/config.md`; runner `modules/core/argc.sh:25-119`; monorepo proposal U1 (`03-unified-proposal.md:39`) |
 | `skogai check [<dot>]`: type-check a `.skogai` dir | external | read | spec'd; runs today as `mise run dash:check` | dash `type/tool/skogai.md:19-28`; runner `TODO.md:19` |
 | `skogai resolve [<dot>]`: the resolved layers, with the layer each value came from | external | read | spec'd | dash `type/tool/skogai.md:30-32` |
 | `skogai plan [<dot>]`: the patch `apply` would make | external | read | spec'd | dash `type/tool/skogai.md:34-36` |
@@ -88,7 +88,7 @@ Decided in `write-commands-write-when-run`: normal commands write when they are 
 
 Notes:
 
-- `skogai config` is rebuilt in Rust, not adopted from bash (`prototypes-are-rebuilt-in-rust`). The bash `skogai-config` and its `docs/config.md` are the spec for the port.
+- `skogai config` is rebuilt in Rust, not adopted from bash (`prototypes-are-rebuilt-in-rust`). The bash `skogai-config` and its `docs/config.md` are the spec for the port. 2026-12-29: that record was dropped by skogix on review; the plan for `skogai config` stays until decided separately.
 - `check / resolve / plan / apply` have three open questions upstream: where a dot records its dash ref, merge semantics per field, and how a type declares a derived file (runner `TODO.md:11,12,18`).
 
 ## Milestone 3: orchestration (hub milestone #4, no issues yet)
