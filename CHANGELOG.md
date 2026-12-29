@@ -6,6 +6,8 @@ Entries before 0.2.0 were reconstructed from git history.
 
 ## [Unreleased]
 
+## [0.19.2] - 2026-12-29
+
 ### Added
 
 - The `skogai-workspaces` agent skill: how to open, make and change a workspace with the hub's `skogai workspace`, and when work needs one.
@@ -373,7 +375,8 @@ The `skogai` binary, usage spec, man page and skill are unchanged from 0.1.3. Th
 
 - First release: the `skogai` CLI scaffold with its usage spec, and the signed packslip release workflow.
 
-[Unreleased]: https://github.com/skogai/cli/compare/v0.19.1...HEAD
+[Unreleased]: https://github.com/skogai/cli/compare/v0.19.2...HEAD
+[0.19.2]: https://github.com/skogai/cli/compare/v0.19.1...v0.19.2
 [0.19.1]: https://github.com/skogai/cli/compare/v0.19.0...v0.19.1
 [0.19.0]: https://github.com/skogai/cli/compare/v0.18.0...v0.19.0
 [0.18.0]: https://github.com/skogai/cli/compare/v0.17.2...v0.18.0
