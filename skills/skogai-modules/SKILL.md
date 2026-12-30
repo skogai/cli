@@ -52,6 +52,7 @@ Because the choices are validated, `show` needs no "does it exist" check, and a 
    | Default | `--limit=50` |
    | A flag on every command | `@meta inherit-flag-options`, and the `@flag` above the first `@cmd` |
    | Tools it needs | `@meta require-tools jq,git`, on the script or one command |
+   | Proof that it works here | `@meta check <args>`, on the script: a quick read-only command line of its own, without its name, that exits 0 when it does. `skogai mcp` offers a command only while it passes |
    | Settings | `@env SKOGAI_<NAME>_<KEY>=default` |
 
 2. **Validate by default.** Use the `?` form only when a value that is not listed yet is legitimate, such as a new tag.

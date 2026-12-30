@@ -1,0 +1,45 @@
+{
+  "mcpServers": {
+    "skogai": {
+      "command": "skogai",
+      "args": [
+        "mcp",
+        "serve"
+      ]
+    },
+    "skogai-bash-usage": {
+      "command": "bash",
+      "args": [
+        "-c",
+        "exec usage mcp -f <(skogai usage --all)"
+      ]
+    },
+    "mise": {
+      "command": "mise",
+      "args": [
+        "mcp"
+      ]
+    },
+    "skogai-argc": {
+      "command": "bash",
+      "args": [
+        "-c",
+        "export PATH=\"$PWD/argc/bin:$PATH\"; exec usage mcp -f <(skogai usage; skogai module kdl --all)"
+      ]
+    },
+    "skogai2": {
+      "command": "bash",
+      "args": [
+        "-c",
+        "export PATH=\"$PWD/argc/bin:$PATH\"; exec usage mcp -f <(skogai usage; skogai module kdl --all)"
+      ]
+    },
+    "skogai-fake-envs": {
+      "command": "bash",
+      "args": [
+        "-c",
+        "export PATH=\"$PWD/argc/bin:$PATH\"; export SKOGAI_JSON=true SKOGAI_STATE_DIR=/tmp/skogai SKOGAI_CONFIG_DIR=/skogai/config SKOGAI_AGENT=claude SKOGAI=/skogai SKOGAI_LOCAL_DIR=/claude/.skogai; exec usage mcp -f <(skogai usage; skogai module kdl --all)"
+      ]
+    }
+  }
+}

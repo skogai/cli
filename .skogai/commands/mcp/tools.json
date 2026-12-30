@@ -1,0 +1,32 @@
+[
+  {
+    "name": "status",
+    "description": "Check this machine again, now: environment, doctor, and every command's own check. Lists what can be used, and for what cannot, why and what to do.",
+    "inputSchema": {"type": "object", "properties": {}, "additionalProperties": false},
+    "annotations": {"readOnlyHint": true}
+  },
+  {
+    "name": "help",
+    "description": "The live help of a command: subcommands, flags, arguments, exit codes.",
+    "inputSchema": {"type": "object", "properties": {"words": {"type": "array", "items": {"type": "string"}, "description": "Command path without `skogai`, such as [\"fj\", \"repo\"]. Empty for skogai itself."}}, "additionalProperties": false},
+    "annotations": {"readOnlyHint": true}
+  },
+  {
+    "name": "complete",
+    "description": "What can come next on a command line, the same as pressing TAB: subcommands, flags and real current values. The last word is the one to complete; end with \"\" to list everything.",
+    "inputSchema": {"type": "object", "properties": {"words": {"type": "array", "items": {"type": "string"}, "description": "The line so far without `skogai`, such as [\"rules\", \"show\", \"\"]."}}, "required": ["words"], "additionalProperties": false},
+    "annotations": {"readOnlyHint": true}
+  },
+  {
+    "name": "read",
+    "description": "Run a command that only reads. Refuses anything whose effect is write, destructive or unknown; use `run` for those.",
+    "inputSchema": {"type": "object", "properties": {"words": {"type": "array", "items": {"type": "string"}, "minItems": 1, "description": "The command line without `skogai`, one item per word. No shell is involved."}}, "required": ["words"], "additionalProperties": false},
+    "annotations": {"readOnlyHint": true}
+  },
+  {
+    "name": "run",
+    "description": "Run any served command, including ones that write or destroy. The result starts with its effect.",
+    "inputSchema": {"type": "object", "properties": {"words": {"type": "array", "items": {"type": "string"}, "minItems": 1, "description": "The command line without `skogai`, one item per word. No shell is involved."}}, "required": ["words"], "additionalProperties": false},
+    "annotations": {"readOnlyHint": false, "destructiveHint": true}
+  }
+]
