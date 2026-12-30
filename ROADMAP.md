@@ -95,12 +95,19 @@ Notes:
 
 Per hub decision `roadmap-bootstrap-first`, this milestone covers "herdr and work orders; builds on identity and mail". The monorepo proposal deferred work orders (U5) on 2026-11-19 in favour of plain issues to PRs. These entries are design input, not committed work.
 
+**A first version of work orders and dispatch is in the hub since 2026-12-30** ([skogai/skogai#51](https://github.com/skogai/skogai/pull/51)), as two external commands. A task is a GitHub issue in the repo that owns the work, and its label and assignee are its whole state (hub decision `tasks-are-github-issues-in-the-owning-repo`). The format and the states are in the hub's `config/projects/README.md`.
+
+- `skogai project ls|show`: the projects, one JSON file each, with their open tasks.
+- `skogai task new|ls|start|report`: create a task, list the open ones, start a worker on an approved one, and hand it back with a report.
+
+Still missing, per that decision: work that spans repos, starting tasks by themselves, agents in the cloud, and a view in the dashboard.
+
 | Command | Shape | Effect | State | Source |
 |---|---|---|---|---|
 | `skogai run <module>`: staged run of a module's command, writing only owned outputs, appending events to `run.jsonl` | external | write | prototype (Podman staged run, later reset) and spec | runner `docs/plan.md` §2–3 (lines 14-28); skogai2-cli `AGENTS.md:125`; FEATURES.md line 73 (the writer that `skogai log` reads) |
-| `skogai wo new\|run\|ls`: work orders (one bounded question, gathered inputs, checkable output; result written beside the order) | external | write | prototype (argc) | runner `best-argc-version/modules/runner/argc.sh:87-166` |
-| `skogai wo new --to human` and `skogai wo answer` (picker) | external | write | spec'd | core `HANDOVER.md:87,130` |
-| Dispatch: one work order to one repo in a worktree, in an hc/herdr pane the owner can watch | external | write | spec'd (pilot) | core `HANDOVER.md:106-136`; monorepo proposal `mise run wo:dispatch` (`03-unified-proposal.md:88`); hub `.skogai/docs/hc.md` |
+| `skogai wo new\|run\|ls`: work orders (one bounded question, gathered inputs, checkable output; result written beside the order) | external | write | first version in the hub as `skogai task new\|start\|ls`: the order is an issue with its reason, result and checks, and the report is a comment on it. Missing: gathered inputs. The `wo` prototype (argc) stays as input | hub `config/commands/skogai-task`, `config/projects/README.md`; runner `best-argc-version/modules/runner/argc.sh:87-166` |
+| `skogai wo new --to human` and `skogai wo answer` (picker) | external | write | spec'd, not built. `skogai task report` hands a task to a person with the label `ready-for-human`; the answer is given on the issue by hand | core `HANDOVER.md:87,130` |
+| Dispatch: one work order to one repo in a worktree, in an hc/herdr pane the owner can watch | external | write | first version in the hub as `skogai task start <project>#<n>`: only an approved task, a git worktree and an `hc` terminal of its own, at most two workers at once. Missing: tasks that start by themselves, work that spans repos, agents in the cloud | hub `config/commands/skogai-task`, `config/projects/README.md`; core `HANDOVER.md:106-136`; monorepo proposal `mise run wo:dispatch` (`03-unified-proposal.md:88`); hub `.skogai/docs/hc.md` |
 | `skogai send <prompt> [files] [--schema]`: one typed agent call, JSON out | external | write (spends model calls) | prototype (argc) | runner `modules/runner/argc.sh:22-40` |
 | `skogai improve`: an agent edits files and prints the patch | external | write | prototype (argc) | runner `modules/runner/argc.sh:42-85` |
 | `skogai journal prompts\|harvest`: read a session journal back, and pick out decisions, todos and learnings | external | read / write | prototype (argc) | runner `modules/runner/argc.sh:169-230` |
