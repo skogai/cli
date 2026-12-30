@@ -8,6 +8,12 @@ Entries before 0.2.0 were reconstructed from git history.
 
 ## [0.19.3] - 2026-12-30
 
+### Added
+
+- A prototype of `skogai mcp` in `.skogai/commands/`, which serves skogai over MCP to agents without a shell. It offers a command only while that command's own check passes. It is in the repo only, not in the release archives.
+- The external command `skogai config` in `dist/bin/`, which reads and changes module settings in the system, config and local layers. It is in the repo only, not in the release archives.
+- The `skogai-modules` agent skill describes `@meta check`, the tag that holds a module's own check.
+
 ### Changed
 
 - `ROADMAP.md` and `FEATURES.md` say what the hub's `skogai project` and `skogai task` already do for work orders and dispatch, and what is still missing.
