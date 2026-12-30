@@ -1,0 +1,7 @@
+cmd "mcp" help="Serve skogai over MCP, for agents without a shell on this machine" effect=destructive subcommand_required=#true {
+    long_help "Serve skogai over MCP, for agents without a shell on this machine\n\nNothing is remembered between calls: commands, help and completion are asked for again each time,\nso a new or changed module is there on the next call. A command is only offered while its own check\npasses: the `@meta check` tag in its script, a read-only command line without the command's name."
+    cmd "status" help="Run the checks and print what an agent would be offered; exit 3 with --strict if one fails" effect=read {
+        flag "--strict" help="Exit 3 when a check fails"
+    }
+    cmd "serve" help="Speak MCP on stdin and stdout, as an MCP client starts it" effect=destructive
+}

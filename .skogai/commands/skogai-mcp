@@ -1,0 +1,264 @@
+#!/usr/bin/env bash
+# @describe Serve skogai over MCP, for agents without a shell on this machine
+#
+# Nothing is remembered between calls: commands, help and completion are asked for again each time,
+# so a new or changed module is there on the next call. A command is only offered while its own check
+# passes: the `@meta check` tag in its script, a read-only command line without the command's name.
+# @meta version 0.1.0
+# @meta binname skogai mcp
+# @meta require-tools argc,jq,usage,timeout
+
+# shellcheck disable=SC2154,SC2016 # argc_* are assigned by --argc-eval; jq programs and Markdown
+set -euo pipefail
+
+# @cmd Run the checks and print what an agent would be offered; exit 3 with --strict if one fails
+# @meta effect read
+# @flag --strict    Exit 3 when a check fails
+status() {
+    _setup
+    _probe
+    _report
+    [[ -z ${argc_strict:-} ]] || _green || exit 3
+}
+
+# @cmd Speak MCP on stdin and stdout, as an MCP client starts it
+# @meta effect destructive
+serve() {
+    _setup
+    local line
+    while IFS= read -r line || [[ -n $line ]]; do
+        [[ -z $line ]] || _handle "$line"
+    done
+}
+
+# Works also when the machine is broken, to find out why and repair it.
+core=" commands doctor env help log module plugin update usage "
+
+_setup() {
+    data=$(dirname "$(readlink -f "${BASH_SOURCE[0]}")")/mcp
+    tmp=$(mktemp -d)
+    trap 'rm -rf "$tmp"' EXIT
+    # The client's words decide these, not the environment the server was started in.
+    unset SKOGAI_JSON SKOGAI_QUIET SKOGAI_VERBOSE
+    export SKOGAI_COLOR=never NO_COLOR=1
+}
+
+# --- checks -------------------------------------------------------------------------------------
+
+# Name and check of every active command that has one. The tag is read as text, so a command that is
+# not an argc script, such as fj, can carry it too.
+_checks() {
+    local name path line
+    skogai --json commands </dev/null |
+        jq -r '.commands[] | select(.kind == "external" and (.shadowed | not)) | [.name, .path] | @tsv' |
+        while IFS=$'\t' read -r name path; do
+            line=$(grep -am1 '^# @meta check ' "$path") || continue
+            printf '%s\t%s %s\n' "$name" "$name" "${line#\# @meta check }"
+        done
+}
+
+# _check_one <name> <command line>: writes $tmp/check.<name>: ok, or the reason it is not.
+_check_one() {
+    local words out code=0
+    read -ra words <<<"$2"
+    out=$(timeout 30 skogai "${words[@]}" 2>&1 </dev/null) || code=$?
+    if [[ $code == 0 ]]; then
+        echo ok >"$tmp/check.$1"
+    else
+        [[ $code != 124 ]] || out="no answer in 30 seconds"
+        printf '`skogai %s` exits %s: %s\n' "$2" "$code" "$(grep -m1 . <<<"$out" || true)" >"$tmp/check.$1"
+    fi
+}
+
+# Every check at once: the slowest decides how long a client waits.
+_probe() {
+    local name line
+    rm -f "$tmp"/check.*
+    while IFS=$'\t' read -r name line; do
+        _check_one "$name" "$line" &
+    done < <(_checks)
+    { timeout 15 skogai --json doctor </dev/null 2>/dev/null || echo '{"verdict":"fail","checks":[{"name":"doctor","status":"fail","detail":"did not run"}]}'; } >"$tmp/doctor.json" &
+    wait
+}
+
+# _usable <command>: exit 1 with the reason on stdout. A pass counts for 60 seconds.
+_usable() {
+    local file=$tmp/check.$1 line
+    [[ $core != *" $1 "* ]] || return 0
+    line=$(_checks | awk -F'\t' -v n="$1" '$1 == n { print $2 }')
+    if [[ -z $line ]]; then
+        echo "\`$1\` is not offered here: no command with that name has a \`# @meta check\` tag."
+        return 1
+    fi
+    if [[ ! -f $file || $(<"$file") != ok || $(($(date +%s) - $(stat -c %Y "$file"))) -gt 60 ]]; then
+        _check_one "$1" "$line"
+    fi
+    [[ $(<"$file") == ok ]] || {
+        _down "$1"
+        return 1
+    }
+}
+
+_down() {
+    printf '`%s` does not work on this machine right now.\ncheck: %s\n' "$1" "$(<"$tmp/check.$1")"
+    echo 'Fix the cause, or run ["update"], then send the same call again: it is checked first. If it still fails, tell the user.'
+}
+
+_green() {
+    local file
+    [[ $(jq -r .verdict "$tmp/doctor.json") != fail ]] || return 1
+    for file in "$tmp"/check.*; do
+        [[ $(<"$file") == ok ]] || return 1
+    done
+}
+
+_report() {
+    local file name
+    echo "# environment"
+    skogai env </dev/null
+    echo
+    jq -r '"# doctor: \(.verdict)", (.checks[] | select(.status != "ok") | "\(.status) \(.name): \(.detail)")' "$tmp/doctor.json"
+    echo
+    echo "# commands: name, worst effect, what it does"
+    skogai --json commands </dev/null | jq -r '.commands[] | select(.shadowed | not) | [.name, .effect // "unknown", .description] | @tsv' |
+        while IFS=$'\t' read -r name line; do
+            [[ $core == *" $name "* || (-f $tmp/check.$name && $(<"$tmp/check.$name") == ok) ]] || continue
+            printf '%s\t%s\n' "$name" "$line"
+        done
+    for file in "$tmp"/check.*; do
+        [[ $(<"$file") != ok ]] || continue
+        echo
+        echo "# not working now: ${file##*/check.}"
+        cat "$file"
+    done
+}
+
+# --- tools --------------------------------------------------------------------------------------
+
+_help() {
+    [[ $# == 0 || $core == *" $1 "* ]] || _usable "$1" || return 1
+    skogai help "$@" </dev/null 2>&1
+}
+
+_complete() {
+    [[ $# -lt 2 ]] || _usable "$1" || return 1
+    skogai usage --all >"$tmp/spec.kdl" </dev/null
+    usage complete-word --shell fish -f "$tmp/spec.kdl" -- skogai "$@" </dev/null 2>&1
+}
+
+# _run <most effect allowed> <words…>
+_run() {
+    local most=$1 effect wrong code=0
+    shift
+    _usable "$1" || return 1
+    # Without its effect a line never runs.
+    if ! { skogai usage --all >"$tmp/spec.kdl" </dev/null &&
+        usage generate json -f "$tmp/spec.kdl" >"$tmp/spec.json" &&
+        usage explain --format json -f "$tmp/spec.kdl" -- skogai "$@" >"$tmp/line.json" </dev/null &&
+        jq -e 'has("command")' "$tmp/line.json" >/dev/null; } 2>"$tmp/err"; then
+        echo "Not run, the spec could not be read: $(head -c 2000 "$tmp/err")"
+        return 1
+    fi
+    wrong=$(jq -r '[.refused // empty, .errors[]] | join("; ")' "$tmp/line.json")
+    if [[ -n $wrong ]]; then
+        echo "Not run, the command line is not valid: $wrong"
+        echo "Use \`complete\` or \`help\` to see what is."
+        return 1
+    fi
+    effect=$(jq -r --slurpfile spec "$tmp/spec.json" -f "$data/effect.jq" "$tmp/line.json") && [[ -n $effect ]] || {
+        echo "Not run: the effect of this line could not be worked out."
+        return 1
+    }
+    if [[ $most == read && $effect != read ]]; then
+        echo "Not run: the effect of this line is $effect. Use \`run\` if that is meant."
+        return 1
+    fi
+    timeout 300 skogai "$@" </dev/null >"$tmp/out" 2>"$tmp/err" || code=$?
+    echo "effect: $effect, exit: $code"
+    _limited "$tmp/out"
+    [[ ! -s $tmp/err ]] || {
+        echo "--- stderr"
+        _limited "$tmp/err"
+    }
+    [[ $code != 0 ]] || return 0
+    # Is it this call, or did the command stop working?
+    if [[ $code != [23] && $core != *" $1 "* ]]; then
+        echo "---"
+        rm -f "$tmp/check.$1"
+        _usable "$1" || return 1
+        echo "The check of \`$1\` still passes, so look for the problem in this call."
+    fi
+    return 1
+}
+
+_limited() {
+    local size
+    size=$(stat -c %s "$1")
+    head -c 50000 "$1"
+    [[ $size -le 50000 ]] || printf '\n[cut: 50000 of %s bytes shown]\n' "$size"
+}
+
+_tool() {
+    case $1 in
+    status) _probe && _report ;;
+    help) _help "${@:2}" ;;
+    complete) _complete "${@:2}" ;;
+    read) _run read "${@:2}" ;;
+    run) _run destructive "${@:2}" ;;
+    esac
+}
+
+# --- protocol -----------------------------------------------------------------------------------
+
+# _reply <id as JSON> <jq args and program for the result…>
+_reply() {
+    local id=$1
+    shift
+    jq -cn --argjson id "$id" "${@:1:$#-1}" "{jsonrpc: \"2.0\", id: \$id} + (${*: -1})"
+}
+
+_handle() {
+    local method id name words failed=false
+    if ! jq -e 'type == "object"' <<<"$1" >/dev/null 2>&1; then
+        _reply null '{error: {code: -32700, message: "not a JSON object"}}'
+        return
+    fi
+    method=$(jq -r '.method // ""' <<<"$1")
+    id=$(jq -c 'if has("id") then .id else "" end' <<<"$1")
+    # A notification, or a reply to something never asked.
+    [[ $id != '""' && -n $method ]] || return 0
+    case $method in
+    initialize)
+        _probe
+        _report >"$tmp/report"
+        _reply "$id" --rawfile report "$tmp/report" --arg want "$(jq -r '.params.protocolVersion // ""' <<<"$1")" '{result: {
+                protocolVersion: (if $want | IN("2025-11-25", "2025-06-18", "2025-03-26", "2024-11-05") then $want else "2025-06-18" end),
+                capabilities: {tools: {}},
+                serverInfo: {name: "skogai", version: "0.1.0"},
+                instructions: ("The skogai CLI on the owner'"'"'s machine. Checked when this session started; every call looks again.\n\n" + $report)}}'
+        ;;
+    ping) _reply "$id" '{result: {}}' ;;
+    tools/list) _reply "$id" --slurpfile tools "$data/tools.json" '{result: {tools: $tools[0]}}' ;;
+    tools/call)
+        name=$(jq -r '.params.name // ""' <<<"$1")
+        if ! jq -e --slurpfile tools "$data/tools.json" '
+                (.params.name // "") as $n | (.params.arguments.words // []) as $w
+                | any($tools[0][]; .name == $n) and ($w | type == "array" and all(.[]; type == "string"))
+                  and (($n | IN("read", "run", "complete") | not) or ($w | length > 0))' <<<"$1" >/dev/null; then
+            _reply "$id" '{error: {code: -32602, message: "unknown tool, or `words` is not a list of strings"}}'
+            return
+        fi
+        mapfile -d '' -t words < <(jq --raw-output0 '(.params.arguments.words // [])[]' <<<"$1")
+        _tool "$name" "${words[@]}" >"$tmp/text" || failed=true
+        _reply "$id" --rawfile text "$tmp/text" --argjson failed "$failed" '{result: {content: [{type: "text", text: $text}], isError: $failed}}'
+        ;;
+    *) _reply "$id" '{error: {code: -32601, message: "unknown method"}}' ;;
+    esac
+}
+
+# argc exits 1 when it rejects a command line; skogai's contract says 2.
+argc_code=$(argc --argc-eval "$0" "$@") || exit
+[[ $argc_code != "command cat >&2"*$'\nexit 1' ]] || argc_code=${argc_code%1}2
+# Without a command argc prints the help and exits 0; that is a usage error too.
+[ $# -gt 0 ] || argc_code="{ ${argc_code%exit 0}} >&2; exit 2"
+eval "$argc_code"
