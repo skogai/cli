@@ -79,7 +79,7 @@ This is a proposal for discussion, grouped by the hub milestones, in roadmap ord
 - `fs::atomic_write` and exit `4` on apply failure,
 - more doctor checks that become `--fix` actions (completions).
 
-**Orchestration (no issues yet):** herdr and work orders on top of identity and mail. A Rust `run.jsonl` writer would belong here, so `log` reads skogai's own runs (today only `skogai events publish` writes it, one run per Claude session).
+**Orchestration (first version in the hub since 2026-12-30):** herdr and work orders on top of identity and mail. The hub's external commands `skogai project` and `skogai task` list the projects, keep tasks as GitHub issues, start a worker on an approved one in its own worktree and `hc` terminal, and take its report. Still missing: work that spans repos, starting tasks by themselves, agents in the cloud and a view in the dashboard. A Rust `run.jsonl` writer would belong here, so `log` reads skogai's own runs (today only `skogai events publish` writes it, one run per Claude session).
 
 **Contract hardening (what would make it "2.0"):**
 - Structured JSON errors on stderr when `--json` is set (issue 3).
