@@ -470,16 +470,29 @@ fn live_cached_argc_to_kdl_hit_invalidation_sidecar_and_fallback() {
             .clone()
     };
 
-    // 1. Cold cache: invokes fake argc once, returns spec == "argc", populates XDG cache.
+    let notes_argc_calls = || {
+        fs::read_to_string(&argc_log)
+            .unwrap()
+            .lines()
+            .filter(|line| line.contains("notes/argc.sh"))
+            .count()
+    };
+
+    // 1. Cold cache: invokes fake argc once for `notes`, returns spec == "argc", populates XDG cache.
     let first = run_commands(&fake_bin);
     assert_eq!(first["spec"], "argc");
     assert_eq!(first["effect"], "write");
     assert_eq!(first["description"], "Keep notes");
-    assert_eq!(fs::read_to_string(&argc_log).unwrap().lines().count(), 1);
+    assert_eq!(notes_argc_calls(), 1);
     let cache_dir = cache_root.join("skogai/kdl");
     let cache_files: Vec<PathBuf> = fs::read_dir(&cache_dir)
         .unwrap()
         .map(|e| e.unwrap().path())
+        .filter(|p| {
+            p.file_name()
+                .and_then(|n| n.to_str())
+                .is_some_and(|n| n.starts_with("notes-"))
+        })
         .collect();
     assert_eq!(cache_files.len(), 1);
 
@@ -489,7 +502,7 @@ fn live_cached_argc_to_kdl_hit_invalidation_sidecar_and_fallback() {
     let second = run_commands(&empty_bin);
     assert_eq!(second["spec"], "argc");
     assert_eq!(second["description"], "Keep notes");
-    assert_eq!(fs::read_to_string(&argc_log).unwrap().lines().count(), 1);
+    assert_eq!(notes_argc_calls(), 1);
 
     // 3. mtime invalidation: updating the script's mtime misses cache and re-runs argc.
     fs::write(
@@ -507,7 +520,7 @@ fn live_cached_argc_to_kdl_hit_invalidation_sidecar_and_fallback() {
     let third = run_commands(&fake_bin);
     assert_eq!(third["spec"], "argc");
     assert_eq!(third["description"], "Updated notes");
-    assert_eq!(fs::read_to_string(&argc_log).unwrap().lines().count(), 2);
+    assert_eq!(notes_argc_calls(), 2);
 
     // 4. Fresh sidecar (mtime >= exe) wins without calling argc.
     let sidecar = cmds_dir.join("notes/argc.sh.usage.kdl");
@@ -521,7 +534,7 @@ fn live_cached_argc_to_kdl_hit_invalidation_sidecar_and_fallback() {
     let fourth = run_commands(&fake_bin);
     assert_eq!(fourth["spec"], "sidecar");
     assert_eq!(fourth["description"], "From sidecar");
-    assert_eq!(fs::read_to_string(&argc_log).unwrap().lines().count(), 2);
+    assert_eq!(notes_argc_calls(), 2);
 
     // 5. Stale sidecar (mtime < exe): live argc wins when available...
     fs::OpenOptions::new()

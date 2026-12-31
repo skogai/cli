@@ -306,7 +306,7 @@ pub fn discover_externals_with_shipped(
                     continue;
                 }
                 let sibling = dir.join(name);
-                let module_dir = if sibling.is_dir() {
+                let module_dir = if allow_folders && sibling.is_dir() {
                     sibling
                 } else {
                     dir.clone()
@@ -653,9 +653,11 @@ mod tests {
         mk_exec(shipped_dir.join("skogai-shipfile"));
         mk_exec(shipped_dir.join("shipdir/argc.sh"));
 
-        // Folder module on PATH must NOT be discovered.
+        // Folder module on PATH must NOT be discovered, and sibling dir on PATH is ignored.
         mk_exec(path_dir.join("pathfolder/skogai-pathfolder"));
         mk_exec(path_dir.join("pathfolder2/argc.sh"));
+        mk_exec(path_dir.join("skogai-pathwithdir"));
+        fs::create_dir_all(path_dir.join("pathwithdir")).unwrap();
 
         let ctx = SkogaiContext::discover_with(tmp.path(), |k| match k {
             "SKOGAI_COMMANDS" => Some(env_dir.clone().into_os_string()),
@@ -718,6 +720,12 @@ mod tests {
         assert_eq!(shipdir.layer, ModuleLayer::Shipped);
         assert_eq!(shipdir.path, shipped_dir.join("shipdir/argc.sh"));
         assert_eq!(shipdir.module_dir, shipped_dir.join("shipdir"));
+
+        // Single-file on PATH ignores sibling dir for SKOGAI_MODULE_DIR.
+        let pathwithdir = found.iter().find(|c| c.name == "pathwithdir").unwrap();
+        assert_eq!(pathwithdir.layer, ModuleLayer::Path);
+        assert_eq!(pathwithdir.path, path_dir.join("skogai-pathwithdir"));
+        assert_eq!(pathwithdir.module_dir, path_dir);
 
         // Non-module directories and PATH folder modules ignored.
         assert!(!found.iter().any(|c| c.name == "tests"));
