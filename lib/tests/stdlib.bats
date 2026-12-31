@@ -557,3 +557,32 @@ EOF
     ' _ "$TEST_TMP" "$SKOGAI_LIB"
     [[ $status -eq 0 ]]
 }
+
+@test "strict mode: module.sh and runtime.sh work cleanly under set -euo pipefail" {
+    local root="$TEST_TMP/strict"
+    mkdir -p "$root/local/commands/fold" "$root/config" "$root/system"
+    printf '#!/usr/bin/env bash\necho a\n' >"$root/local/commands/skogai-one"
+    printf '#!/usr/bin/env bash\necho b\n' >"$root/local/commands/skogai-two"
+    printf '#!/usr/bin/env bash\necho c\n' >"$root/local/commands/fold/argc.sh"
+    chmod +x "$root/local/commands/skogai-one" "$root/local/commands/skogai-two" "$root/local/commands/fold/argc.sh"
+    printf '# comment\nPATH=/bad\nSKOGAI_ONE_OPT=yes\n' >"$root/local/skogai.env"
+
+    run bash -c '
+        set -euo pipefail
+        export SKOGAI_LOCAL_DIR="$1/local"
+        export SKOGAI_CONFIG_DIR="$1/config"
+        export SKOGAI_SYSTEM_DIR="$1/system"
+        source "$2/module.sh"
+        source "$2/runtime.sh"
+        skogai_context
+        skogai_load_config
+        mods="$(skogai_modules local)"
+        [[ $(wc -l <<<"$mods") -eq 3 ]]
+        skogai_module_path fold local
+        [[ $REPLY == "$1/local/commands/fold/argc.sh" ]]
+        [[ $SKOGAI_ONE_OPT == "yes" ]]
+        printf "ok\n" | skogai_atomic_write "$1/written.txt"
+        [[ $(<"$1/written.txt") == "ok" ]]
+    ' _ "$root" "$SKOGAI_LIB"
+    [[ $status -eq 0 ]]
+}

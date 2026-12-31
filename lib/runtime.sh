@@ -45,7 +45,9 @@ declare -gA SKOGAI_SOURCE=()
 skogai_context() {
     local git="" hub="" local_dir config_default state_default home="${HOME:-${USERPROFILE:-}}" cwd
     cwd="$(pwd -P)"
-    _skogai_ancestor .git && git="$REPLY"
+    if _skogai_ancestor .git; then
+        git="$REPLY"
+    fi
     if _skogai_ancestor -f .skogai/config/mise.toml || _skogai_ancestor -d .skogai; then
         hub="$REPLY"
     fi
@@ -119,7 +121,9 @@ skogai_config_read() {
     [[ -f ${1:-} ]] || return 0
     while IFS= read -r line || [[ -n $line ]]; do
         line="${line%$'\r'}"
-        [[ $line == *=* ]] && skogai_config_key "${line%%=*}" && printf '%s\n' "$line"
+        if [[ $line == *=* ]] && skogai_config_key "${line%%=*}"; then
+            printf '%s\n' "$line"
+        fi
     done <"$1"
     return 0
 }
@@ -240,16 +244,17 @@ skogai_modules() {
         while ((i < fi_n || j < fo_n)); do
             if ((j >= fo_n)) || { ((i < fi_n)) && [[ ${f_names[i]} < ${d_names[j]} || ${f_names[i]} == "${d_names[j]}" ]]; }; then
                 _emit_module "${f_names[i]}" "$layer" "${f_paths[i]}" "${f_dirs[i]}"
-                ((i++))
+                ((++i))
             else
                 _emit_module "${d_names[j]}" "$layer" "${d_paths[j]}" "${d_dirs[j]}"
-                ((j++))
+                ((++j))
             fi
         done
     done < <(skogai_layers)
 
     unset -f _emit_module
     ((had_nullglob)) || shopt -u nullglob
+    return 0
 }
 
 # Resolve active module $1 (optionally restricted to layer $2).
