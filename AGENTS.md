@@ -50,6 +50,7 @@
 
 Read the doc for the area you touch; each is one hop from here. Claude Code also auto-loads the matching `.claude/rules/*.md` (path-scoped invariants) when you open files in that area.
 
+- [GLOSSARY.md](GLOSSARY.md) — what the project's words mean, and which synonyms to avoid; use these in docs, help text and issues
 - [FEATURES.md](FEATURES.md) — what the CLI does, what must keep working, known gaps, 2.0 candidates
 - [ROADMAP.md](ROADMAP.md) — commands other SkogAI repos plan or prototype for `skogai`, by milestone, with sources and open questions
 - [.skogai/knowledge/decisions/](.skogai/knowledge/decisions/) — settled choices, one file each; run `skogai decisions ls` (or list the directory) before proposing an alternative, add one with `skogai decisions new`
