@@ -226,6 +226,9 @@ Entries before 0.2.0 were reconstructed from git history.
 ### Removed
 
 - The bash `skogai-events` extension and the plugin's `scripts/`. The plugin now needs skogai 0.7.0 or later on PATH.
+### Added
+
+- `GLOSSARY.md`: the project's vocabulary (hub, extension, plugin, run, session, verdict and more), with the synonyms to avoid.
 
 ## [0.6.0] - 2026-12-14
 
