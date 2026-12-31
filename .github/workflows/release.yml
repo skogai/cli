@@ -68,12 +68,22 @@ jobs:
           persist-credentials: false
       - name: Install Rust target
         run: rustup target add ${{ matrix.target }}
-      # Uploads skogai-<target>.tar.gz to the release. Linux only (decision linux-only-releases). plugins/ sits
-      # beside the binary, where `skogai plugin path` looks for it.
+      - name: Collect shipped directories
+        id: shipped
+        run: |
+          dirs="plugins"
+          for d in lib modules; do
+            if [ -d "$d" ]; then
+              dirs="${dirs},${d}"
+            fi
+          done
+          echo "include=${dirs}" >> "$GITHUB_OUTPUT"
+      # Uploads skogai-<target>.tar.gz to the release. Linux only (decision linux-only-releases).
+      # plugins/, lib/ and modules/ sit beside the binary, where skogai looks for them.
       - uses: taiki-e/upload-rust-binary-action@f0d45ae91ee7b8ee928de7a9d04d893a08bcbec6 # v1
         with:
           bin: skogai
-          include: plugins
+          include: ${{ steps.shipped.outputs.include }}
           token: ${{ secrets.GITHUB_TOKEN }}
           target: ${{ matrix.target }}
           build-tool: ${{ matrix.build-tool }}

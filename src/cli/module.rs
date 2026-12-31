@@ -120,7 +120,9 @@ fn active_argc_modules(ctx: &SkogaiContext) -> Vec<Module> {
     let path_env = std::env::var_os("PATH");
     ext::discover_externals(ctx, path_env.as_deref())
         .into_iter()
-        .filter(|e| !e.shadowed && argc::is_argc_script(&e.path))
+        .filter(|e| {
+            !e.shadowed && e.layer != ext::ModuleLayer::Shipped && argc::is_argc_script(&e.path)
+        })
         .map(|e| Module {
             name: e.name,
             path: e.path,
@@ -139,11 +141,14 @@ pub(crate) fn names(ctx: &SkogaiContext) -> Vec<(String, String)> {
 /// What argc offers for the last of `words`, a whole command line that has `name` in it.
 pub(crate) fn complete(ctx: &SkogaiContext, name: &str, words: &[String]) -> Vec<(String, String)> {
     let path_env = std::env::var_os("PATH");
-    let Some(path) = ext::find_active_external(name, ctx, path_env.as_deref()) else {
+    let Some(ext) = ext::find_active_external_entry(name, ctx, path_env.as_deref()) else {
         return Vec::new();
     };
     let start = words.iter().position(|w| w == name).map_or(0, |i| i + 1);
-    argc::complete(&path, name, &words[start..]).unwrap_or_default()
+    argc::complete_with_env(&ext.path, name, &words[start..], |cmd| {
+        ext::apply_module_env(cmd, &ext, ctx);
+    })
+    .unwrap_or_default()
 }
 
 /// Look up modules by name, or by path when the word has a slash in it.

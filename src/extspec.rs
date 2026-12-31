@@ -3,10 +3,13 @@
 //! `skogai usage` carries `mount run="skogai commands --usage"`, so completion asks for these
 //! specs at TAB time. Each active external describes itself, nearest source first:
 //!
-//! 1. `skogai-<name>.usage.kdl` next to the executable (static; nothing is executed),
-//! 2. `#USAGE` comments in the executable itself, as `usage bash` scripts declare them (static),
-//! 3. `skogai-<name> --usage` (self-describing; runs the extension with a timeout),
-//! 4. a bare `cmd <name>` that passes every argument through.
+//! 1. `skogai-<name>.usage.kdl` next to the executable if at least as new as the executable
+//!    (static; nothing is executed; also used as fallback if `argc` is unavailable),
+//! 2. live cached `argc --argc-export` -> KDL when the executable is an argc script, cached under
+//!    `${XDG_CACHE_HOME:-$HOME/.cache}/skogai/kdl/` by canonical path + mtime + size,
+//! 3. `#USAGE` comments in the executable itself, as `usage bash` scripts declare them (static),
+//! 4. `skogai-<name> --usage` (self-describing; runs the extension with a timeout),
+//! 5. a bare `cmd <name>` that passes every argument through.
 //!
 //! A spec must declare exactly one command named `<name>`; anything else falls through.
 
@@ -15,14 +18,16 @@ use std::io::Read;
 use std::os::unix::process::CommandExt;
 use std::path::{Path, PathBuf};
 use std::process::{Command, Stdio};
-use std::time::{Duration, Instant};
+use std::time::{Duration, Instant, UNIX_EPOCH};
 
 use rustix::process::{Pid, Signal, kill_process_group};
 use schemars::JsonSchema;
 use serde::Serialize;
 use usage::spec::effect::SpecCommandEffect;
 
+use crate::argc;
 use crate::ext::DiscoveredExternal;
+use crate::fs::atomic_write;
 
 /// The command `skogai usage` mounts at its root.
 pub const MOUNT_RUN: &str = "skogai commands --usage";
@@ -35,6 +40,7 @@ pub const EXEC_TIMEOUT: Duration = Duration::from_secs(2);
 #[serde(rename_all = "snake_case")]
 pub enum SpecSource {
     Sidecar,
+    Argc,
     Script,
     Exec,
     Bare,
@@ -81,15 +87,44 @@ pub(crate) fn find_sidecar(exe: &Path) -> Option<PathBuf> {
 /// Resolve the usage spec of one external command.
 #[must_use]
 pub fn resolve(ext: &DiscoveredExternal) -> ExternalSpec {
-    if let Some(Ok(kdl)) = sidecar_usage(&ext.path, &ext.name) {
+    let cache_dir = kdl_cache_dir();
+    resolve_with_cache(ext, cache_dir.as_deref())
+}
+
+/// Like [`resolve`], with an explicit KDL cache directory (for deterministic testing).
+#[must_use]
+pub fn resolve_with_cache(ext: &DiscoveredExternal, cache_dir: Option<&Path>) -> ExternalSpec {
+    let sidecar = sidecar_usage(&ext.path, &ext.name);
+    let is_argc = argc::is_argc_script(&ext.path);
+
+    // (a) Sidecar when present and valid, and either not an argc script or at least as new as exe.
+    if let Some(Ok(kdl)) = &sidecar
+        && (!is_argc || sidecar_is_fresh(&ext.path))
+    {
+        return spec(&ext.name, SpecSource::Sidecar, kdl.clone());
+    }
+
+    // (b) Live cached argc -> KDL when the executable is an argc script.
+    if is_argc && let Some(Ok(kdl)) = argc_usage(&ext.path, &ext.name, cache_dir) {
+        return spec(&ext.name, SpecSource::Argc, kdl);
+    }
+
+    // (a-fallback) Stale sidecar still wins over bare/exec when `argc` is unavailable.
+    if let Some(Ok(kdl)) = sidecar {
         return spec(&ext.name, SpecSource::Sidecar, kdl);
     }
+
+    // (c) `#USAGE` comments embedded in a script.
     if let Some(Ok(kdl)) = script_usage(&ext.path, &ext.name) {
         return spec(&ext.name, SpecSource::Script, kdl);
     }
+
+    // (d) Self-describing `--usage` exec.
     if let Some(kdl) = exec_usage(&ext.path).filter(|kdl| declares_only(kdl, &ext.name)) {
         return spec(&ext.name, SpecSource::Exec, kdl);
     }
+
+    // (e) Bare pass-through.
     spec(&ext.name, SpecSource::Bare, bare_kdl(&ext.name))
 }
 
@@ -188,6 +223,120 @@ fn sidecar_usage(exe: &Path, name: &str) -> Option<Result<String, String>> {
         kdl.and_then(|kdl| check(&kdl, name).map(|()| kdl))
             .map_err(|e| format!("{}: {e}", path.display())),
     )
+}
+
+/// Whether `exe`'s sidecar is at least as new as `exe`.
+fn sidecar_is_fresh(exe: &Path) -> bool {
+    let Some(sidecar) = find_sidecar(exe) else {
+        return false;
+    };
+    let (Ok(exe_meta), Ok(sidecar_meta)) = (std::fs::metadata(exe), std::fs::metadata(&sidecar))
+    else {
+        return false;
+    };
+    let (Ok(exe_mtime), Ok(sidecar_mtime)) = (exe_meta.modified(), sidecar_meta.modified()) else {
+        return false;
+    };
+    sidecar_mtime >= exe_mtime
+}
+
+/// On-disk KDL cache directory: `${XDG_CACHE_HOME:-$HOME/.cache}/skogai/kdl`.
+#[must_use]
+pub fn kdl_cache_dir() -> Option<PathBuf> {
+    let base = std::env::var_os("XDG_CACHE_HOME")
+        .filter(|v| !v.is_empty())
+        .map(PathBuf::from)
+        .or_else(|| {
+            std::env::var_os("HOME")
+                .or_else(|| std::env::var_os("USERPROFILE"))
+                .filter(|v| !v.is_empty())
+                .map(|home| PathBuf::from(home).join(".cache"))
+        })?;
+    Some(base.join("skogai").join("kdl"))
+}
+
+/// Compute the cache file path keyed by module name, canonical path, mtime, and file size.
+#[must_use]
+pub fn kdl_cache_path(cache_dir: &Path, name: &str, exe: &Path) -> Option<PathBuf> {
+    let canonical = std::fs::canonicalize(exe).unwrap_or_else(|_| exe.to_path_buf());
+    let meta = std::fs::metadata(&canonical).ok()?;
+    let mtime = meta.modified().ok()?;
+    let size = meta.len();
+
+    let mut hash = Fnv1a128::new();
+    hash.write(b"skogai-kdl-v1\0");
+    hash.write(name.as_bytes());
+    hash.write(b"\0");
+    hash.write(canonical.as_os_str().as_encoded_bytes());
+    hash.write(b"\0");
+    match mtime.duration_since(UNIX_EPOCH) {
+        Ok(d) => {
+            hash.write(&[1]);
+            hash.write(&d.as_secs().to_le_bytes());
+            hash.write(&d.subsec_nanos().to_le_bytes());
+        }
+        Err(err) => {
+            let d = err.duration();
+            hash.write(&[0]);
+            hash.write(&d.as_secs().to_le_bytes());
+            hash.write(&d.subsec_nanos().to_le_bytes());
+        }
+    }
+    hash.write(&size.to_le_bytes());
+
+    Some(cache_dir.join(format!("{name}-{:032x}.kdl", hash.finish())))
+}
+
+/// Pure-Rust 128-bit FNV-1a hasher for deterministic cache keys.
+struct Fnv1a128(u128);
+
+impl Fnv1a128 {
+    const OFFSET_BASIS: u128 = 0x6c62_272e_07bb_0142_62b8_2175_6295_c58d;
+    const PRIME: u128 = 0x0000_0000_0100_0000_0000_0000_0000_013b;
+
+    const fn new() -> Self {
+        Self(Self::OFFSET_BASIS)
+    }
+
+    fn write(&mut self, bytes: &[u8]) {
+        for &byte in bytes {
+            self.0 ^= u128::from(byte);
+            self.0 = self.0.wrapping_mul(Self::PRIME);
+        }
+    }
+
+    const fn finish(self) -> u128 {
+        self.0
+    }
+}
+
+/// Translate an argc script to KDL via `argc::export` + `argc::to_kdl`, using an on-disk cache.
+/// Returns `None` when `argc` is missing so callers fall through cleanly.
+fn argc_usage(exe: &Path, name: &str, cache_dir: Option<&Path>) -> Option<Result<String, String>> {
+    let cache_file = cache_dir.and_then(|dir| kdl_cache_path(dir, name, exe));
+    if let Some(ref path) = cache_file
+        && let Ok(cached) = std::fs::read_to_string(path)
+        && declares_only(&cached, name)
+    {
+        return Some(Ok(cached));
+    }
+
+    // Missing `argc` binary is a clean fall-through, not a broken spec.
+    let export = match argc::export(exe) {
+        Ok(Ok(export)) => export,
+        Ok(Err(e)) => return Some(Err(format!("{}: {e}", exe.display()))),
+        Err(_) => return None,
+    };
+
+    let kdl = argc::to_kdl(name, &export);
+    if let Err(e) = check(&kdl, name) {
+        return Some(Err(format!("{}: {e}", exe.display())));
+    }
+    if let Some(ref path) = cache_file {
+        // Caching is best-effort: read-only cache dirs must never break completion.
+        let _ = atomic_write(path, kdl.as_bytes());
+    }
+    Some(Ok(kdl))
 }
 
 /// Read `#USAGE` comments from a script and re-root its spec as `cmd <name>`.
@@ -362,5 +511,32 @@ mod tests {
             sidecar_path(Path::new("/x/skogai-hello")),
             PathBuf::from("/x/skogai-hello.usage.kdl")
         );
+    }
+
+    #[test]
+    fn kdl_cache_key_changes_with_name_size_and_mtime() {
+        let tmp = tempfile::tempdir().unwrap();
+        let cache = tmp.path().join("cache");
+        let script = tmp.path().join("skogai-demo");
+        std::fs::write(&script, "#!/bin/sh\n# a\n").unwrap();
+
+        let key1 = kdl_cache_path(&cache, "demo", &script).unwrap();
+        let key_other_name = kdl_cache_path(&cache, "other", &script).unwrap();
+        assert_ne!(key1, key_other_name);
+
+        // Changing content size invalidates the cache key immediately.
+        std::fs::write(&script, "#!/bin/sh\n# longer content\n").unwrap();
+        let key2 = kdl_cache_path(&cache, "demo", &script).unwrap();
+        assert_ne!(key1, key2);
+
+        // Changing mtime with identical size invalidates the cache key too.
+        let file = std::fs::OpenOptions::new()
+            .write(true)
+            .open(&script)
+            .unwrap();
+        let older = std::time::SystemTime::now() - Duration::from_secs(60);
+        file.set_modified(older).unwrap();
+        let key3 = kdl_cache_path(&cache, "demo", &script).unwrap();
+        assert_ne!(key2, key3);
     }
 }

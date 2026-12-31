@@ -7,7 +7,7 @@ use serde::Serialize;
 use crate::cli::build_usage_spec;
 use crate::context::SkogaiContext;
 use crate::error::{ExitStatus, SkogaiError};
-use crate::ext;
+use crate::ext::{self, ModuleLayer};
 use crate::extspec::{self, SpecSource, worst_effect};
 use crate::output::Output;
 
@@ -47,6 +47,9 @@ pub struct CommandEntry {
     /// Where an external command's description and effect come from.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub spec: Option<SpecSource>,
+    /// Named discovery layer for an external command (`env`, `local`, `config`, `system`, `path`, `shipped`).
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub layer: Option<ModuleLayer>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub path: Option<String>,
     pub shadowed: bool,
@@ -72,6 +75,7 @@ pub fn build_report(ctx: &SkogaiContext, path_env: Option<&std::ffi::OsStr>) -> 
             kind: CommandKind::Builtin,
             description: cmd.help,
             spec: None,
+            layer: None,
             path: None,
             shadowed: false,
             shadowed_by: None,
@@ -93,6 +97,7 @@ pub fn build_report(ctx: &SkogaiContext, path_env: Option<&std::ffi::OsStr>) -> 
                 .map(|effect| effect.as_str()),
             description: cmd.and_then(|cmd| cmd.help),
             spec: spec.map(|spec| spec.source),
+            layer: Some(found.layer),
             path: Some(found.path.display().to_string()),
             shadowed: found.shadowed,
             shadowed_by: found.shadowed_by,

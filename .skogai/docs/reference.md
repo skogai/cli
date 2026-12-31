@@ -358,6 +358,9 @@ The verdict is data, so a failed check still exits 0 unless --strict is given.
           "source": {
             "$ref": "#/$defs/ExternalSource"
           },
+          "layer": {
+            "$ref": "#/$defs/ModuleLayer"
+          },
           "shadowed": {
             "type": "boolean"
           },
@@ -372,6 +375,7 @@ The verdict is data, so a failed check still exits 0 unless --strict is given.
           "name",
           "path",
           "source",
+          "layer",
           "shadowed"
         ]
       },
@@ -380,6 +384,18 @@ The verdict is data, so a failed check still exits 0 unless --strict is given.
         "enum": [
           "commands_dir",
           "path"
+        ]
+      },
+      "ModuleLayer": {
+        "description": "Named discovery layer for an external command or module, ordered nearest-first.",
+        "type": "string",
+        "enum": [
+          "env",
+          "local",
+          "config",
+          "system",
+          "path",
+          "shipped"
         ]
       },
       "FixItem": {
@@ -536,6 +552,17 @@ An external command is an executable named skogai-&lt;name> in $SKOGAI_COMMANDS,
               }
             ]
           },
+          "layer": {
+            "description": "Named discovery layer for an external command (`env`, `local`, `config`, `system`, `path`, `shipped`).",
+            "anyOf": [
+              {
+                "$ref": "#/$defs/ModuleLayer"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "path": {
             "type": [
               "string",
@@ -569,9 +596,22 @@ An external command is an executable named skogai-&lt;name> in $SKOGAI_COMMANDS,
         "type": "string",
         "enum": [
           "sidecar",
+          "argc",
           "script",
           "exec",
           "bare"
+        ]
+      },
+      "ModuleLayer": {
+        "description": "Named discovery layer for an external command or module, ordered nearest-first.",
+        "type": "string",
+        "enum": [
+          "env",
+          "local",
+          "config",
+          "system",
+          "path",
+          "shipped"
         ]
       }
     }

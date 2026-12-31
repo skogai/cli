@@ -18,22 +18,31 @@ use crate::error::SkogaiError;
 #[must_use]
 pub fn is_argc_script(exe: &Path) -> bool {
     std::fs::read(exe).is_ok_and(|bytes| {
-        !bytes.iter().take(8192).any(|b| *b == 0)
-            && String::from_utf8_lossy(&bytes).contains("--argc-eval")
+        if bytes.iter().take(8192).any(|b| *b == 0) {
+            return false;
+        }
+        let text = String::from_utf8_lossy(&bytes);
+        text.contains("--argc-eval") || text.contains("skogai_exec")
+    })
+}
+
+fn run_argc_with<F>(args: &[&OsStr], configure: F) -> Result<std::process::Output, SkogaiError>
+where
+    F: FnOnce(&mut Command),
+{
+    let mut cmd = Command::new("argc");
+    cmd.args(args).stdin(Stdio::null());
+    configure(&mut cmd);
+    cmd.output().map_err(|e| match e.kind() {
+        ErrorKind::NotFound => {
+            SkogaiError::Runtime("argc not found on PATH (mise use -g argc)".to_string())
+        }
+        _ => SkogaiError::io("argc", e),
     })
 }
 
 fn run_argc(args: &[&OsStr]) -> Result<std::process::Output, SkogaiError> {
-    Command::new("argc")
-        .args(args)
-        .stdin(Stdio::null())
-        .output()
-        .map_err(|e| match e.kind() {
-            ErrorKind::NotFound => {
-                SkogaiError::Runtime("argc not found on PATH (mise use -g argc)".to_string())
-            }
-            _ => SkogaiError::io("argc", e),
-        })
+    run_argc_with(args, |_| {})
 }
 
 /// The tags of a script as `argc --argc-export` prints them, or argc's complaint about them.
@@ -55,6 +64,20 @@ pub fn complete(
     name: &str,
     words: &[String],
 ) -> Result<Vec<(String, String)>, SkogaiError> {
+    complete_with_env(exe, name, words, |_| {})
+}
+
+/// Like [`complete`], letting the caller configure the child `argc` process (for example to
+/// inject `SKOGAI_LIB`, `SKOGAI_MODULE`, and layered `skogai.env` for choice functions).
+pub fn complete_with_env<F>(
+    exe: &Path,
+    name: &str,
+    words: &[String],
+    configure: F,
+) -> Result<Vec<(String, String)>, SkogaiError>
+where
+    F: FnOnce(&mut Command),
+{
     let command = format!("skogai-{name}");
     let mut args: Vec<&OsStr> = vec![
         "--argc-compgen".as_ref(),
@@ -63,7 +86,7 @@ pub fn complete(
         command.as_ref(),
     ];
     args.extend(words.iter().map(OsStr::new));
-    let out = run_argc(&args)?;
+    let out = run_argc_with(&args, configure)?;
     let word = words.last().map_or("", String::as_str);
     Ok(candidates(&String::from_utf8_lossy(&out.stdout), word))
 }
@@ -441,5 +464,33 @@ mod tests {
         let kdl = format!("cmd x help={}", quote(raw));
         let spec: usage::Spec = format!("bin b\n{kdl}").parse().unwrap();
         assert_eq!(spec.cmd.subcommands["x"].help.as_deref(), Some(raw));
+    }
+
+    #[test]
+    fn is_argc_script_detects_eval_and_skogai_exec_and_rejects_binaries() {
+        let tmp = tempfile::tempdir().unwrap();
+        let legacy = tmp.path().join("legacy");
+        std::fs::write(
+            &legacy,
+            "#!/usr/bin/env bash\neval \"$(argc --argc-eval \"$0\" \"$@\")\"\n",
+        )
+        .unwrap();
+        assert!(is_argc_script(&legacy));
+
+        let framework = tmp.path().join("framework");
+        std::fs::write(
+            &framework,
+            "#!/usr/bin/env bash\nsource \"${SKOGAI_LIB:?}/module.sh\"\nskogai_exec \"$0\" \"$@\"\n",
+        )
+        .unwrap();
+        assert!(is_argc_script(&framework));
+
+        let plain = tmp.path().join("plain");
+        std::fs::write(&plain, "#!/bin/sh\necho hi\n").unwrap();
+        assert!(!is_argc_script(&plain));
+
+        let binary = tmp.path().join("binary");
+        std::fs::write(&binary, b"\x7fELF\x00skogai_exec--argc-eval").unwrap();
+        assert!(!is_argc_script(&binary));
     }
 }
