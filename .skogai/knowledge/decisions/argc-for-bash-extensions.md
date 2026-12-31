@@ -1,10 +1,10 @@
 ---
 type: decision
-status: accepted
+status: superseded
 date: 2026-12-14
 deciders: [skogix]
 supersedes: []
-superseded_by: []
+superseded_by: [module-framework]
 concerns: []
 review: done
 reviewed: 2026-12-29
